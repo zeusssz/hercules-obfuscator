@@ -1,5 +1,15 @@
 local StringEncoder = {}
 
+-- Return the final byte of a Lua long bracket (including its delimiters),
+-- or nil if there is no opener at pos. Preserve incomplete literals to EOF.
+local function longBracketEnd(code, pos)
+    local equals = code:match("^%[(=*)%[", pos)
+    if equals == nil then return nil end
+    local close = "]" .. equals .. "]"
+    local _, finish = code:find(close, pos + #equals + 2, true)
+    return finish or #code
+end
+
 local function generateRandomName(len)
     len = len or math.random(8, 12)
     local charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -100,27 +110,18 @@ end
     while pos <= #code do
         local ch = code:sub(pos, pos)
 
-        if ch == "[" and code:sub(pos + 1, pos + 1) == "[" then
-            local _, end_pos = code:find("]]", pos + 2, true)
-            if end_pos then
-                table.insert(parts, code:sub(pos, end_pos))
-                pos = end_pos + 1
-            else
-                table.insert(parts, ch)
-                pos = pos + 1
-            end
+        -- Long strings and comments are opaque, even with = delimiters.
+        local long_end = ch == "[" and longBracketEnd(code, pos)
+        if long_end then
+            table.insert(parts, code:sub(pos, long_end))
+            pos = long_end + 1
             goto continue
         end
 
         if ch == "-" and code:sub(pos + 1, pos + 1) == "-" then
-            local nl = code:find("\n", pos)
-            if nl then
-                table.insert(parts, code:sub(pos, nl))
-                pos = nl + 1
-            else
-                table.insert(parts, code:sub(pos))
-                pos = #code + 1
-            end
+            local comment_end = longBracketEnd(code, pos + 2) or code:find("\n", pos) or #code
+            table.insert(parts, code:sub(pos, comment_end))
+            pos = comment_end + 1
             goto continue
         end
 
@@ -153,5 +154,7 @@ end
 
     return decode_function .. "\n" .. table.concat(parts)
 end
+
+StringEncoder.longBracketEnd = longBracketEnd
 
 return StringEncoder
