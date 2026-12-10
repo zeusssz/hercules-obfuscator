@@ -1,5 +1,5 @@
 local StringToExpressions = {}
-local longBracketEnd = require("modules/long_brackets")
+local longBracketEnd = require("modules/string_encoder").longBracketEnd
 local math_methods = {
     addSub = function(char, base1, base2)
         local base = math.random(base1, base2)

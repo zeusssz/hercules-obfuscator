@@ -2,7 +2,7 @@
 package.path = "./src/?.lua;./src/?/init.lua;" .. package.path
 local encoder = require("modules/string_encoder")
 local expressions = require("modules/StringToExpressions")
-local longEnd = require("modules/long_brackets")
+local longEnd = require("modules/string_encoder").longBracketEnd
 
 local cases = {
     {name="nested load", source=[====[local script = [=[return "hello", 'world']=]
