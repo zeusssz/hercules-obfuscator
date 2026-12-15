@@ -326,3 +326,8 @@ lua test.lua --help
 
 ---
 ![image](https://github.com/user-attachments/assets/83c72548-5a4b-4326-b40e-6380f16f5a97)
+
+## See also
+
+[Lua Virtualizer](https://www.pelock.com/products/lua-virtualizer) — Lua/Luau virtualizer and obfuscator (GUI, CLI, API, VS Code extension).
+
