@@ -53,7 +53,11 @@ function Compressor.process(code)
                 i = math.min(j + 1, #c + 1)
             elseif ch == "[" then
                 local j = i + 1
-                while c:sub(j, j) == "=" do j = j + 1 end
+
+                while c:sub(j, j) == "=" do
+                    j = j + 1
+                end
+
                 if c:sub(j, j) == "[" then
                     local equals = c:sub(i + 1, j - 1)
                     local close_pattern = "]" .. equals .. "]"
@@ -82,9 +86,10 @@ function Compressor.process(code)
         for _, keyword in ipairs(LUA_KEYWORDS) do
             local placeholder = KW_PLACEHOLDER_PRE .. keyword .. KW_PLACEHOLDER_POST
             keywords_map[placeholder] = keyword
-            c = c:gsub("([^%w_])(" .. keyword .. ")([^%w_])", "%1"..placeholder.."%3")
-            c = c:gsub("^(" .. keyword .. ")([^%w_])", placeholder.."%2")
-            c = c:gsub("([^%w_])(" .. keyword .. ")$", "%1"..placeholder)
+
+            c = c:gsub("([^%w_])(" .. keyword .. ")([^%w_])", "%1" .. placeholder .. "%3")
+            c = c:gsub("^(" .. keyword .. ")([^%w_])", placeholder .. "%2")
+            c = c:gsub("([^%w_])(" .. keyword .. ")$", "%1" .. placeholder)
             c = c:gsub("^(" .. keyword .. ")$", placeholder)
         end
         return c
@@ -92,7 +97,9 @@ function Compressor.process(code)
 
     local function restoreKeywords(c)
         for placeholder, keyword in pairs(keywords_map) do
-             c = string.gsub(c, placeholder, function() return keyword end)
+            c = string.gsub(c, placeholder, function()
+                return keyword
+            end)
         end
         return c
     end
@@ -100,7 +107,10 @@ function Compressor.process(code)
     local function restoreStrings(c)
         for i = string_count, 1, -1 do
             local key = STR_PLACEHOLDER_PRE .. i .. STR_PLACEHOLDER_POST
-            c = string.gsub(c, key, function() return strings[key] end)
+
+            c = string.gsub(c, key, function()
+                return strings[key]
+            end)
         end
         return c
     end
@@ -120,8 +130,10 @@ function Compressor.process(code)
     end
 
     local function startsWithLastStatement(line)
-        return startsWithKeyword(line, "return") or startsWithKeyword(line, "break") or
-            line:match("^continue[^%w_]") or line == "continue"
+        return startsWithKeyword(line, "return")
+            or startsWithKeyword(line, "break")
+            or line:match("^continue[^%w_]") 
+            or line == "continue"
     end
 
     local function lineDepthDelta(line)
@@ -138,23 +150,53 @@ function Compressor.process(code)
     end
 
     local function joinSeparator(prev, next_line, depth_after_prev)
-        if prev:match("[%(%{%[,]$") or prev:match(",$") then return "" end
-        if prev:match("[%+%-%*/%%%^#<>=~%.:]$") then return "" end
-        if next_line:match("^[%)%}%]%],%.:]") then return "" end
-        if next_line:match("^[%+%-%*/%%%^#<>=~]") then return "" end
-        if startsWithKeyword(next_line, "and") or startsWithKeyword(next_line, "or") then return " " end
-        if startsWithLastStatement(prev) then return " " end
-        if endsWithKeyword(prev, "end") or endsWithKeyword(prev, "until") then return " " end
-        if startsWithKeyword(next_line, "end") or startsWithKeyword(next_line, "else") or
-            startsWithKeyword(next_line, "elseif") or startsWithKeyword(next_line, "until") then
+        if prev:match("[%(%{%[,]$") or prev:match(",$") then
+            return ""
+        end
+
+        if prev:match("[%+%-%*/%%%^#<>=~%.:]$") then
+            return ""
+        end
+
+        if next_line:match("^[%)%}%]%],%.:]") then
+            return ""
+        end
+
+        if next_line:match("^[%+%-%*/%%%^#<>=~]") then
+            return ""
+        end
+
+        if startsWithKeyword(next_line, "and")
+            or startsWithKeyword(next_line, "or") then
             return " "
         end
-        if endsWithKeyword(prev, "then") or endsWithKeyword(prev, "do") or
-            endsWithKeyword(prev, "else") or endsWithKeyword(prev, "repeat") or
-            endsWithKeyword(prev, "function") then
+
+        if startsWithLastStatement(prev) then
             return " "
         end
-        if prev:find(keywordToken("function"), 1, true) and prev:match("%)$") then
+
+        if endsWithKeyword(prev, "end")
+            or endsWithKeyword(prev, "until") then
+            return " "
+        end
+
+        if startsWithKeyword(next_line, "end")
+            or startsWithKeyword(next_line, "else")
+            or startsWithKeyword(next_line, "elseif")
+            or startsWithKeyword(next_line, "until") then
+            return " "
+        end
+
+        if endsWithKeyword(prev, "then")
+            or endsWithKeyword(prev, "do")
+            or endsWithKeyword(prev, "else")
+            or endsWithKeyword(prev, "repeat")
+            or endsWithKeyword(prev, "function") then
+            return " "
+        end
+
+        if prev:find(keywordToken("function"), 1, true)
+            and prev:match("%)$") then
             return " "
         end
         return ";"
@@ -163,30 +205,46 @@ function Compressor.process(code)
     local function joinLines(c)
         local lines = {}
         for line in c:gmatch("[^\n]+") do
-            line = line:match("^%s*(.-)%s*$") or ""
-            if line ~= "" then lines[#lines + 1] = line end
+            local trimmed = line:match("^%s*(.-)%s*$") or ""
+
+            if trimmed ~= "" then
+                lines[#lines + 1] = trimmed
+            end
         end
 
         local out = lines[1] or ""
         local depth = math.max(0, lineDepthDelta(out))
         for i = 2, #lines do
-            out = out .. joinSeparator(lines[i - 1], lines[i], depth) .. lines[i]
-            depth = math.max(0, depth + lineDepthDelta(lines[i]))
+            out = out .. joinSeparator(
+                lines[i - 1],
+                lines[i],
+                depth
+            ) .. lines[i]
+
+            depth = math.max(
+                0,
+                depth + lineDepthDelta(lines[i])
+            )
         end
+
         return out
     end
 
     code = preserveStrings(code)
     code = preserveKeywords(code)
 
-    code = code:gsub("--%[%[.-%]%]", "")
+    code = code:gsub("%-%-%[%[.-%]%]", "")
     code = code:gsub("%-%-[^\n]*", "")
 
     code = code:gsub("[ \t]+", " ")
     code = code:gsub("[ \t]*[\n\r]+[ \t]*", "\n")
 
     code = code:gsub("[ \t]*%.%.[ \t]*", "..")
-    code = code:gsub("[ \t]*([%+%-%*/%%\\^#%<%>%~%=%,%;:%(%){}%[%]])[ \t]*", "%1")
+    code = code:gsub(
+        "[ \t]*([%+%-%*/%%\\^#%<%>%~%=%,%;:%(%){}%[%]])[ \t]*",
+        "%1"
+    )
+
     code = code:gsub("[ \t]*%.[ \t]*", ".")
     code = code:gsub("%.%.", "..")
     code = joinLines(code)
