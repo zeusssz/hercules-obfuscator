@@ -26,3 +26,4 @@ file.lua
 __pycache__/
 /examples/generated/
 AGENTS.md
+src/tests
