@@ -1,5 +1,18 @@
 local config = require("config")
 
+local function split_name(name)
+    local parts, start = {}, 1
+    while true do
+        local dot = name:find(".", start, true)
+        if not dot then
+            parts[#parts + 1] = name:sub(start)
+            return parts
+        end
+        parts[#parts + 1] = name:sub(start, dot - 1)
+        start = dot + 1
+    end
+end
+
 local AntiTamper = {}
 
 -- Collect critical native function names that should NOT be tampered
@@ -83,7 +96,7 @@ function AntiTamper.process(code)
     for _, name in ipairs(NATIVE_FUNCS) do
         -- Resolve nested names like "string.byte"
         local parts = {}
-        for part in name:gmatch("[^.]+") do
+        for _, part in ipairs(split_name(name)) do
             table.insert(parts, part)
         end
         local obj = _G
@@ -151,7 +164,7 @@ do
         end
         for tname in Pa(_MFR) do
             local parts={}
-            for p in tname:gmatch("[^.]+") do parts[#parts+1]=p end
+            parts = split_name(tname)
             local t=DG[(parts[1])]
             if t then
                 local mt=GM(t)

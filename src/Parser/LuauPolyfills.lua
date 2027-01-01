@@ -121,4 +121,42 @@ if not table.clone then
     end
 end
 
+if not bit32 then
+    local uint32 = 4294967296
+    local function unsigned(n)
+        return n % uint32
+    end
+    local function binary(a, b, both)
+        a, b = unsigned(a), unsigned(b)
+        local result, place = 0, 1
+        while a > 0 or b > 0 do
+            local x, y = a % 2, b % 2
+            if (both and x == 1 and y == 1) or (not both and (x == 1 or y == 1)) then
+                result = result + place
+            end
+            a, b = math.floor(a / 2), math.floor(b / 2)
+            place = place * 2
+        end
+        return result
+    end
+    bit32 = {}
+    function bit32.band(a, b) return binary(a, b, true) end
+    function bit32.bor(a, b) return binary(a, b, false) end
+    function bit32.btest(a, b) return bit32.band(a, b) ~= 0 end
+    function bit32.lshift(a, n)
+        return unsigned(a) * (2 ^ n) % uint32
+    end
+    function bit32.rshift(a, n)
+        return math.floor(unsigned(a) / (2 ^ n))
+    end
+    function bit32.countlz(a)
+        a = unsigned(a)
+        local count = 0
+        while count < 32 and a < 2 ^ (31 - count) do
+            count = count + 1
+        end
+        return count
+    end
+end
+
 return M

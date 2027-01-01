@@ -1,22 +1,14 @@
---pipeline.lua
 local config = require("config")
 local manifest = require("manifest")
 local Parser = require("Parser")
-
--- Load the Parser subsystem eagerly. Its transpiled body snapshots the original
--- standard library into an isolated environment at load time; executing real
--- obfuscated payloads in-process can replace globals (e.g. the Virtual Machine
--- output rebinds `_G.tostring`), so the parser must load before any user code.
-require("Parser")
 
 local Watermarker = require("modules/watermark")
 
 local Pipeline = {}
 
 local AST_NATIVE = {
+    ["Parser"] = true,
     ["modules/function_inliner"] = true,
-    ["modules/StringToExpressions"] = true,
-    ["modules/WrapInFunction"] = true,
     ["modules/variable_renamer"] = true,
 }
 
@@ -33,7 +25,10 @@ local function apply_method(method, code)
     local ast_native = AST_NATIVE[method.module]
     if ast_native and not config._ast then
         local ok, parsed = Parser.parse(code)
-        if ok then config._ast = parsed.root end
+        if ok then
+            config._ast = parsed.root
+            config._ast_code = code
+        end
     end
     local result
     if method.process then
@@ -41,17 +36,17 @@ local function apply_method(method, code)
     else
         result = processor.process(code)
     end
-    if ast_native then
-        code = result
-    else
-        config._ast = nil
-        code = result
+    if result ~= code then
+        if not ast_native then config._ast = nil end
+        config._ast_code = nil
     end
-    return code
+    return result
 end
 
 function Pipeline.process(code)
     config._ast = nil
+    config._ast_code = nil
+    config._pipeline_active = true
     for _, method in ipairs(manifest.modules_by_pipeline()) do
         if is_enabled(method) and not manifest.is_incompatible(method, config.target) then
             code = apply_method(method, code)
@@ -64,6 +59,8 @@ function Pipeline.process(code)
     end
 
     config._ast = nil
+    config._ast_code = nil
+    config._pipeline_active = false
     return code
 end
 

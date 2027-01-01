@@ -1,24 +1,6 @@
--- tools/retranspile_parser_locals.lua
--- One-shot, rerunnable transform for src/Parser/LuauParser/init.lua.
---
--- The file is a Luau->Lua transpile whose top-level scope declares >200 live
--- locals (113 `local function` + 156 `local X = ...`). Stock Lua 5.4 and LuaJIT
--- refuse to compile any function with more than 200 simultaneously-active
--- locals, so `require("Parser")` crashes before a single token is parsed.
---
--- This tool rewrites every module-scope `local X = v` / `local function X(...)`
--- into fields of one namespace table (default name `H`):
---
---     local H = {}
---     H.lex       = function(...) ... end
---     H.buff_data = buffer.create(...)
---
--- and rewrites references to those names as H.<name>, skipping table-field keys,
--- `.name`/`:name` indices, and any identifier shadowed by a narrower scope. The
--- chunk then stays well under 200 active locals and loads everywhere.
---
--- Usage:  lua tools/retranspile_parser_locals.lua [in.lua] [out.lua]
--- (defaults: src/Parser/LuauParser/init.lua, same file; reruns are idempotent)
+-- Moves top-level locals into a namespace to stay below Lua's 200-local limit.
+-- Usage: lua tools/retranspile_parser_locals.lua [input] [output]
+-- Defaults to src/Parser/LuauParser/Raw.lua in place; reruns are idempotent.
 
 local NAMESPACE = "H"
 
@@ -312,7 +294,8 @@ local function walk(tokens, hooks)
                 local ni = next_sig[idx]
                 if ni ~= 0 and tokens[ni].s == "=" then
                     local last = ctors[#ctors]
-                    is_key = (last == "{" or last == "," or last == ";")
+                    is_key = prev ~= 0 and tokens[prev].s == last
+                        and (last == "{" or last == "," or last == ";")
                 end
             end
 
@@ -501,7 +484,7 @@ local function transform(code)
 end
 
 local function main()
-    local input = arg[1] or "src/Parser/LuauParser/init.lua"
+    local input = arg[1] or "src/Parser/LuauParser/Raw.lua"
     local output = arg[2] or input
 
     local code = read_file(input)

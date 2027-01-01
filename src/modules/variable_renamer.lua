@@ -56,6 +56,12 @@ local RESERVED = {
 
 local DEFAULT_MIN_LEN, DEFAULT_MAX_LEN = 8, 12
 
+local function split_name(name)
+    local dot = name:find(".", 1, true)
+    if dot then return name:sub(1, dot - 1), name:sub(dot + 1) end
+    return name
+end
+
 local function make_name_generator(min_len, max_len, reserved_names)
     local used = {}
     for name in pairs(reserved_names or {}) do
@@ -124,7 +130,7 @@ end
 -- A builtin called as `base.name`, looked up in `seen` (map of builtin -> true).
 local function bind_builtin_expr(builtins_by_full, node)
     if node.kind == "ExprGlobal" then
-        if not node.name:match("%.") and builtins_by_full[node.name] then
+        if not node.name:find(".", 1, true) and builtins_by_full[node.name] then
             return node.name
         end
         return nil
@@ -197,7 +203,7 @@ function VariableRenamer.process(code, options)
         reserved_names[name] = true
     end
     for _, builtin in ipairs(builtins) do
-        local simple_name = builtin:match("([^.]+)$")
+        local _, simple_name = split_name(builtin)
         reserved_names[simple_name or builtin] = true
     end
     local gen_name = make_name_generator(min_len, max_len, reserved_names)
@@ -238,12 +244,13 @@ function VariableRenamer.process(code, options)
     end)
     local function is_blocked(builtin)
         if blocked[builtin] then return true end
-        local base = builtin:match("^([^.]+)%.")
+        local base, index = split_name(builtin)
+        if not index then return false end
         if base then
             if blocked[base] then return true end
-            local prefix = base:gsub("[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%1") .. "%."
+            local prefix = base .. "."
             for name in pairs(blocked) do
-                if name:match("^" .. prefix) then
+                if name:sub(1, #prefix) == prefix then
                     return true
                 end
             end
@@ -298,8 +305,8 @@ function VariableRenamer.process(code, options)
         local vars, values = {}, {}
         for _, entry in ipairs(used_builtins) do
             table.insert(vars, alias_bindings[entry.original])
-            local base, index = entry.original:match("^([^.]+)%.(.+)$")
-            if base then
+            local base, index = split_name(entry.original)
+            if index then
                 table.insert(values, Ast.index_name(Ast.global(base), index, false))
             else
                 table.insert(values, Ast.global(entry.original))

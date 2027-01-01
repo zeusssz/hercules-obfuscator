@@ -116,6 +116,10 @@ function Parser.parse(source, options)
     return true, result
 end
 
+function Parser.Parse(source, options)
+    return LuauParser.Parse(source, options)
+end
+
 function Parser.render(ast, options)
     return AstRenderer.render(ast, options or {})
 end
@@ -124,7 +128,16 @@ function Parser.process(code)
     if type(code) ~= "string" then
         error("Parser.process expects a string", 2)
     end
-
+    if not config._ast or config._ast_code ~= code then
+        local ok, parsed = Parser.parse(code)
+        if ok then
+            config._ast = parsed.root
+            config._ast_code = code
+        else
+            config._ast = nil
+            config._ast_code = nil
+        end
+    end
     return code
 end
 

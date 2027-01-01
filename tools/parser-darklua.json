@@ -1,0 +1,12 @@
+{
+  "generator": "retain_lines",
+  "rules": [
+    "remove_types",
+    "remove_attribute",
+    "remove_if_expression",
+    "remove_continue",
+    "remove_compound_assignment",
+    "remove_interpolated_string",
+    "convert_luau_number"
+  ]
+}

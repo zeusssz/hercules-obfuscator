@@ -99,17 +99,21 @@ function BcToState(Bytecode, charset)
     local base, decoded = #charset, {}
     local decode_lookup = {}
     for i = 1, base do decode_lookup[charset:sub(i, i)] = i - 1 end
-    -- do not FUCKING change the "_"
-    for encoded_char in Bytecode:gmatch("([^_]+)") do
+    local start = 1
+    while start <= #Bytecode do
+        local stop = Bytecode:find("_", start, true) or (#Bytecode + 1)
+        local encoded_char = Bytecode:sub(start, stop - 1)
         local n = 0
         for i = 1, #encoded_char do n = n * base + decode_lookup[encoded_char:sub(i, i)] end
-        decoded[#decoded + 1] = string.char(n)
+        if #encoded_char > 0 then decoded[#decoded + 1] = string.char(n) end
+        start = stop + 1
     end
     local bytes = {}
-    for char in table.concat(decoded):gmatch("(.?)\\") do
-        if #char > 0 then
-            bytes[#bytes + 1] = chartoascii(char)
-        end
+    local serialized = table.concat(decoded)
+    for i = 1, #serialized, 2 do
+        local char = serialized:sub(i, i)
+        if serialized:byte(i + 1) ~= 92 then error("Invalid bytecode delimiter") end
+        bytes[#bytes + 1] = chartoascii(char)
     end
 
     local Pos = 1

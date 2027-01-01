@@ -51,6 +51,51 @@ end
 report(type(Parser.parse) == "function", "Parser.parse is a function")
 report(type(Parser.render) == "function", "Parser.render is a function")
 report(type(AstRenderer.render) == "function", "AstRenderer.render is a function")
+report(type(Parser.Parse) == "function", "Parser.Parse is a function")
+local config = require("config")
+config._ast = nil
+config._ast_code = nil
+report(Parser.process("local value = 1") == "local value = 1" and config._ast.kind == "StatBlock",
+    "Parser.process caches the parsed tree for pipeline modules")
+local Source = require("Parser/Source")
+local cached = config._ast
+report(Source.parse("local value = 1") == cached, "source transforms reuse an unchanged parsed tree")
+report(Source.parse("local value = 2") ~= cached, "source transforms do not reuse a changed tree")
+config._ast = nil
+config._ast_code = nil
+
+local source = "local value = 1"
+local with_cst = Parser.Parse(source)
+local without_cst = Parser.Parse(source, { StoreCstData = false })
+report(with_cst.root.body[1].cstNode ~= nil, "Parser.Parse stores CST data by default")
+report(without_cst.root.body[1].cstNode == nil, "Parser.Parse can omit CST data")
+
+local bad_ok, bad_result = Parser.parse("local =")
+report(not bad_ok and bad_result:find("Expected") ~= nil, "invalid input reports parser diagnostics")
+
+local tokens = Parser.LuauParser.tokenize("local value = 1")
+report(tokens[1].name == "local" and tokens[2].name == "value" and tokens[3].name == "=",
+    "tokenizer returns token names from the supplied parser")
+
+local bitwise = "local x = 7 & 3 | 8; return x << 1, ~x, x >> 2"
+local bitwise_ok, bitwise_ast = Parser.parse(bitwise, { version = "lua54" })
+report(bitwise_ok and bitwise_ast.root.body[2].list[1].op == Parser.LuauParser.BinaryOp.ShiftLeft
+    and bitwise_ast.root.body[2].list[2].op == Parser.LuauParser.UnaryOp.BitNot
+    and bitwise_ast.root.body[2].list[3].op == Parser.LuauParser.BinaryOp.ShiftRight,
+    "Lua 5.4 parses shifts and bitwise operators")
+if bitwise_ok then
+    local rendered = Parser.render(bitwise_ast.root)
+    report(rendered:find("~", 1, true) and rendered:find("<<", 1, true) and rendered:find(">>", 1, true),
+        "Lua 5.4 bitwise AST renders operators")
+end
+local luau_ok = Parser.parse("return 7 & 3", { version = "luau" })
+report(not luau_ok, "Luau target rejects Lua-only bitwise operators")
+
+local precedence_ok, precedence_ast = Parser.parse("return -2 ^ 2", { version = "lua54" })
+report(precedence_ok and precedence_ast.root.body[1].list[1].kind == "ExprUnary"
+    and precedence_ast.root.body[1].list[1].expr.kind == "ExprBinary"
+    and precedence_ast.root.body[1].list[1].expr.op == Parser.LuauParser.BinaryOp.Pow,
+    "exponentiation binds more tightly than unary minus")
 
 local programs = {
     ["hello"] = [[

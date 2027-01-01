@@ -1,4 +1,5 @@
 local AstRenderer = {}
+AstRenderer.indent = "    "
 
 local table_concat = table.concat
 local string_format = string.format
@@ -44,7 +45,89 @@ local function str_to_literal(value)
     return string_format("%q", value)
 end
 
+local function interp_literal(value)
+    local parts = {}
+    for i = 1, #value do
+        local char = value:sub(i, i)
+        if char == "\\" or char == "`" or char == "{" or char == "}" then
+            parts[#parts + 1] = "\\" .. char
+        elseif char == "\n" then
+            parts[#parts + 1] = "\\n"
+        elseif char == "\r" then
+            parts[#parts + 1] = "\\r"
+        elseif char == "\t" then
+            parts[#parts + 1] = "\\t"
+        else
+            parts[#parts + 1] = char
+        end
+    end
+    return table_concat(parts)
+end
+
 local render_expr
+local render_type
+
+local function render_type_list(list)
+    local parts = {}
+    for _, entry in ipairs(list or {}) do
+        parts[#parts + 1] = render_type(entry.type or entry.typePack or entry)
+    end
+    return table_concat(parts, ", ")
+end
+
+render_type = function(node)
+    if not node then return "" end
+    local kind = node.kind
+    if kind == "TypeReference" then
+        local name = node.prefix and (node.prefix .. "." .. node.name) or node.name
+        if node.hasParameterList then return name .. "<" .. render_type_list(node.parameters) .. ">" end
+        return name
+    elseif kind == "TypeUnion" or kind == "TypeIntersection" then
+        local parts = {}
+        for _, entry in ipairs(node.types) do
+            if entry.kind == "TypeOptional" and #parts > 0 then
+                parts[#parts] = parts[#parts] .. "?"
+            else
+                parts[#parts + 1] = render_type(entry)
+            end
+        end
+        return table_concat(parts, kind == "TypeUnion" and " | " or " & ")
+    elseif kind == "TypeOptional" then
+        return "?"
+    elseif kind == "TypeGroup" then
+        return "(" .. render_type(node.type) .. ")"
+    elseif kind == "TypeSingletonBool" then
+        return node.value and "true" or "false"
+    elseif kind == "TypeSingletonString" then
+        return str_to_literal(node.value)
+    elseif kind == "TypeTypeof" then
+        return "typeof(" .. render_expr(node.expr) .. ")"
+    elseif kind == "TypePackExplicit" then
+        local text = render_type_list(node.types)
+        if node.tailType then
+            if text ~= "" then text = text .. ", " end
+            text = text .. render_type(node.tailType)
+        end
+        return "(" .. text .. ")"
+    elseif kind == "TypePackVariadic" then
+        return "..." .. render_type(node.variadicType)
+    elseif kind == "TypePackGeneric" then
+        return node.genericName .. "..."
+    elseif kind == "TypeTable" then
+        local parts = {}
+        for _, prop in ipairs(node.props or {}) do
+            local name = prop.name and prop.name.value or (prop.key and prop.key.value) or ""
+            parts[#parts + 1] = name .. ": " .. render_type(prop.type)
+        end
+        if node.indexer then
+            parts[#parts + 1] = "[" .. render_type(node.indexer.indexType) .. "]: " .. render_type(node.indexer.resultType)
+        end
+        return "{ " .. table_concat(parts, ", ") .. " }"
+    elseif kind == "TypeFunction" then
+        return "(" .. render_type_list(node.argTypes.types) .. ") -> " .. render_type(node.returnTypes)
+    end
+    return ""
+end
 
 local function render_expr_at(e, context_prec, is_right)
     if type(e) ~= "table" then return "" end
@@ -98,13 +181,35 @@ local function render_local_bindings(names)
     return table_concat(parts, ", ")
 end
 
+local function starts_with_group(statement)
+    local expr
+    if statement.kind == "StatExpr" then
+        expr = statement.expr
+    elseif statement.kind == "StatAssign" then
+        expr = statement.vars[1]
+    elseif statement.kind == "StatCompoundAssign" then
+        expr = statement.var
+    end
+    while expr and (expr.kind == "ExprIndexExpr" or expr.kind == "ExprIndexName") do
+        expr = expr.expr
+    end
+    return expr and expr.kind == "ExprCall" and expr.func and expr.func.kind == "ExprGroup"
+end
+
 local function render_block_lines(block, indent_line)
 
     local stmts = (type(block) == "table" and block.body) or block or {}
     local lines = {}
-    for _, st in ipairs(stmts) do
+    for i, st in ipairs(stmts) do
         local s = AstRenderer.render_stat(st, indent_line)
         if s ~= "" then
+            local previous = stmts[i - 1]
+            if #lines > 0 and previous and
+                (previous.kind == "StatExpr" or previous.kind == "StatAssign" or
+                 previous.kind == "StatCompoundAssign" or previous.kind == "StatLocal") and
+                starts_with_group(st) then
+                lines[#lines] = lines[#lines] .. ";"
+            end
             lines[#lines + 1] = s
         end
     end
@@ -166,6 +271,9 @@ render_expr = function(e)
         return e["local"] and e["local"].name or ""
     elseif kind == "ExprConstantNumber" then
         return num_to_literal(e.value)
+    elseif kind == "ExprConstantInteger" then
+        if e.low == nil then return e.cstNode and e.cstNode.value or "" end
+        return string_format("%.0f", e.low + e.high * 4294967296)
     elseif kind == "ExprConstantString" then
         return str_to_literal(e.value)
     elseif kind == "ExprConstantBool" then
@@ -187,6 +295,9 @@ render_expr = function(e)
         if op == "not" then
             return "not " .. arg
         end
+        if op == "-" and e.expr.kind == "ExprUnary" and e.expr.op == 1 then
+            return "- " .. arg
+        end
         return op .. arg
     elseif kind == "ExprGroup" then
         return "(" .. render_expr(e.expr) .. ")"
@@ -204,8 +315,24 @@ render_expr = function(e)
     elseif kind == "ExprIfElse" then
         return "(if " .. render_expr(e.condition) .. " then "
             .. render_expr(e.trueExpr) .. " else " .. render_expr(e.falseExpr) .. ")"
+    elseif kind == "ExprInterpString" then
+        local parts = { "`" }
+        for i, text in ipairs(e.strings) do
+            parts[#parts + 1] = interp_literal(text)
+            if e.expressions[i] then
+                parts[#parts + 1] = "{" .. render_expr(e.expressions[i]) .. "}"
+            end
+        end
+        parts[#parts + 1] = "`"
+        return table_concat(parts)
     elseif kind == "ExprTypeof" then
         return "typeof(" .. render_expr(e.expr) .. ")"
+    elseif kind == "ExprTypeAssertion" then
+        local expr = render_expr(e.expr)
+        if AstRenderer.lower_compound then return expr end
+        return expr .. " :: " .. render_type(e.annotation)
+    elseif kind == "ExprInstantiate" then
+        return render_expr(e.expr) .. "<<" .. render_type_list(e.typeArguments) .. ">>"
     end
     return ""
 end
@@ -339,5 +466,7 @@ function AstRenderer.render(ast, opts)
     local lines = render_block_lines(ast, "")
     return table_concat(lines, "\n")
 end
+
+AstRenderer.render_expr = render_expr
 
 return AstRenderer

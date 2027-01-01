@@ -452,6 +452,195 @@ print(a + b)
     assert(out == "3", string.format("expected 3, got %q", tostring(out)))
 end)
 
+register("parser_modules_preserve_source", function()
+    local Dynamic = require("modules/dynamic_code_generator")
+    local Opaque = require("modules/opaque_predicate_injector")
+    local Encoder = require("modules/string_encoder")
+    local Expressions = require("modules/StringToExpressions")
+    local source = [[
+-- print("not code")
+local values = { literal = "a\\b\nc", [ "computed" ] = "x" }
+print(values.literal, values["computed"])
+]]
+    for _, module in ipairs({ Dynamic, Opaque, Encoder, Expressions }) do
+        local output = module.process(source)
+        assert(output:find('-- print("not code")', 1, true), output)
+        assert(output:find("literal =", 1, true), output)
+        local fn, err = load(output, "=parser_modules", "t")
+        assert(fn, tostring(err) .. "\n" .. output)
+        local actual, exec_err = capture_output(output)
+        assert(not exec_err, tostring(exec_err))
+        local expected = capture_output(source)
+        assert(actual == expected, string.format("expected %q, got %q\n%s", expected, actual, output))
+    end
+end)
+
+register("parser_modules_nested_statements", function()
+    local Dynamic = require("modules/dynamic_code_generator")
+    local Opaque = require("modules/opaque_predicate_injector")
+    local source = [[
+local function run()
+    local value = 1
+    if value > 0 then
+        value = value + 1
+        print(value)
+    end
+end
+run()
+]]
+    for _, module in ipairs({ Dynamic, Opaque }) do
+        local output = module.process(source)
+        local fn, err = load(output, "=parser_nested", "t")
+        assert(fn, tostring(err) .. "\n" .. output)
+        local actual, exec_err = capture_output(output)
+        assert(not exec_err, tostring(exec_err))
+        assert(actual == "2", output)
+    end
+end)
+
+register("parser_cache_reuses_unchanged_source", function()
+    local Parser = require("Parser")
+    local original = Parser.parse
+    local saved = {
+        parser = config.get("settings.parser.enabled"),
+        dynamic = config.get("settings.dynamic_code.enabled"),
+        opaque = config.get("settings.opaque_predicates.enabled"),
+        watermark = config.get("settings.watermark_enabled"),
+    }
+    local calls = 0
+    Parser.parse = function(...)
+        calls = calls + 1
+        return original(...)
+    end
+    local ok, err = pcall(function()
+        disable_all()
+        config.set("settings.parser.enabled", true)
+        config.set("settings.dynamic_code.enabled", true)
+        config.set("settings.opaque_predicates.enabled", true)
+        config.set("settings.watermark_enabled", false)
+        Pipeline.process("local value = 1")
+        assert(calls == 1, tostring(calls))
+        calls = 0
+        Pipeline.process('print("value")')
+        assert(calls == 2, tostring(calls))
+    end)
+    Parser.parse = original
+    config.set("settings.parser.enabled", saved.parser)
+    config.set("settings.dynamic_code.enabled", saved.dynamic)
+    config.set("settings.opaque_predicates.enabled", saved.opaque)
+    config.set("settings.watermark_enabled", saved.watermark)
+    assert(ok, tostring(err))
+end)
+
+register("parser_compressor_comments", function()
+    local Compressor = require("modules/compressor")
+    local source = 'local value = "--not a comment"\n-- remove me\nprint(value)'
+    local output = Compressor.process(source)
+    assert(output:find('"--not a comment"', 1, true), output)
+    assert(not output:find("-- remove me", 1, true), output)
+    local fn, err = load(output, "=parser_compressor", "t")
+    assert(fn, tostring(err) .. "\n" .. output)
+    local actual, exec_err = capture_output(output)
+    assert(not exec_err, tostring(exec_err))
+    assert(actual == "--not a comment", tostring(actual))
+end)
+
+register("parser_vm_xor", function()
+    local VM = require("modules/VMGenerator")
+    local output = VM.process('local __hx = 99; print("~"); print(7 ~ (3 ~ 1), __hx)')
+    assert(output:find("hercules,v1", 1, true), output)
+    local fn, err = load(output, "=parser_vm_xor", "t")
+    assert(fn, tostring(err) .. "\n" .. output)
+    local actual, exec_err = capture_output(output)
+    assert(not exec_err, tostring(exec_err))
+    assert(actual == "~\n5\t99", tostring(actual))
+end)
+
+register("parser_hardluau_boundaries", function()
+    local Compressor = require("modules/compressor")
+    local Garbage = require("modules/garbage_code_inserter")
+    local Dynamic = require("modules/dynamic_code_generator")
+    local Wrapper = require("modules/WrapInFunction")
+    local Inliner = require("modules/function_inliner")
+    local Encoder = require("modules/string_encoder")
+    local Expressions = require("modules/StringToExpressions")
+    local Parser = require("Parser")
+    local source = [[
+local function f(a)
+    return a
+end
+local n = - - -5
+local s = `value {n}`
+return f(n), s
+]]
+    for _, output in ipairs({
+        Compressor.process(source),
+        Garbage.process(source, 2),
+        Dynamic.process(source),
+        Wrapper.process("--[[\ncomment\n]]\n" .. source),
+        Inliner.process(source),
+    }) do
+        local valid, err = Parser.parse(output, { version = "luau" })
+        assert(valid, tostring(err) .. "\n" .. output)
+    end
+    local vararg = [[
+local function f(...)
+    print(...)
+end
+f("ok")
+]]
+    local output = Dynamic.process(vararg)
+    local fn, err = load(output, "=hardluau_vararg", "t")
+    assert(fn, tostring(err) .. "\n" .. output)
+    local actual, exec_err = capture_output(output)
+    assert(not exec_err, tostring(exec_err))
+    assert(actual == "ok", tostring(actual))
+    local sugar = 'local function f(value) return value end\nprint(f [[ok]])'
+    for _, module in ipairs({ Encoder, Expressions }) do
+        local transformed = module.process(sugar)
+        local valid, err = Parser.parse(transformed, { version = "luau" })
+        assert(valid, tostring(err) .. "\n" .. transformed)
+        local fn, load_err = load(transformed, "=hardluau_sugar", "t")
+        assert(fn, tostring(load_err) .. "\n" .. transformed)
+        actual, exec_err = capture_output(transformed)
+        assert(not exec_err, tostring(exec_err))
+        assert(actual == "ok", tostring(actual))
+    end
+    local large = 'print("' .. string.rep("x", 2000) .. '")'
+    local transformed = Expressions.process(large)
+    local valid, err = Parser.parse(transformed, { version = "luau" })
+    assert(valid, tostring(err))
+    assert(#transformed < #large * 8, tostring(#transformed))
+    local fn, load_err = load(transformed, "=hardluau_large", "t")
+    assert(fn, tostring(load_err))
+    actual, exec_err = capture_output(transformed)
+    assert(not exec_err, tostring(exec_err))
+    assert(actual == string.rep("x", 2000), tostring(#actual))
+    transformed = Inliner.process("local value = (get() :: T?)", { target = "luau" })
+    assert(transformed:find("T?", 1, true), transformed)
+    valid, err = Parser.parse(transformed, { version = "luau" })
+    assert(valid, tostring(err) .. "\n" .. transformed)
+end)
+
+register("parser_inliner_retains_referenced_definition", function()
+    local Inliner = require("modules/function_inliner")
+    local source = [[
+local function project(value)
+    return value + 1
+end
+local function apply(value, callback)
+    return callback(value)
+end
+print(project(1), apply(2, project))
+]]
+    local output = Inliner.process(source)
+    local fn, err = load(output, "=inliner_reference", "t")
+    assert(fn, tostring(err) .. "\n" .. output)
+    local actual, exec_err = capture_output(output)
+    assert(not exec_err, tostring(exec_err))
+    assert(actual == "2\t3", tostring(actual))
+end)
+
 register("compressor_return_boundary", function()
     local Compressor = require("modules/compressor")
     local source = [[
@@ -883,6 +1072,21 @@ register("wrap_in_function_no_top_level_vararg", function()
     local out, exec_err = capture_output(result)
     assert(exec_err == nil, string.format("exec error: %s", tostring(exec_err)))
     assert(out == "hello", string.format("expected hello, got %q", tostring(out)))
+end)
+
+register("wrap_in_function_preserves_source", function()
+    local Wrapper = require("modules/WrapInFunction")
+    local source = '#!/usr/bin/env lua\n--!strict\n-- keep this\nprint("hello") -- trailing'
+    local result = Wrapper.process(source)
+    local newline = assert(source:find("\n", 1, true))
+    assert(result:sub(1, newline - 1) == "#!/usr/bin/env lua", result)
+    assert(result:find("--!strict\n-- keep this\n(function(...)", 1, true), result)
+    assert(result:find('print("hello") -- trailing\nend)()', 1, true), result)
+    local fn, err = load(result:sub(newline + 1), "=test_wrap_source", "t")
+    assert(fn, tostring(err) .. "\n" .. result)
+    local output, exec_err = capture_output(result:sub(newline + 1))
+    assert(not exec_err, tostring(exec_err))
+    assert(output == "hello", tostring(output))
 end)
 
 -- ─── Regression: function() IIFE boundary ────────────────────────────────────
