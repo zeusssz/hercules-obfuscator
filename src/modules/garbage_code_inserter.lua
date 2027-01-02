@@ -1,4 +1,5 @@
 local GarbageCodeInserter = {}
+local Parser = require("Parser")
 
 local LOWERCASE_A, LOWERCASE_Z = 97, 122
 local MAX_RANDOM_NUMBER = 100
@@ -23,7 +24,7 @@ local code_types = {
     end,
     while_loop = function()
         return string.format("while %s do local _ = %d break end",
-            tostring(math.random() > 0.5),
+            "false",
             generateRandomNumber(100)
         )
     end,
@@ -61,9 +62,7 @@ local function generateGarbage(blocks, sep)
     local garbage_code = {}
     for i = 1, blocks do
         local code = generateRandomCode()
-        if not code:match("while true") and not code:match("for %w+ = %d+, %d+ do local _ = %d+ end") then
-            table.insert(garbage_code, code)
-        end
+        table.insert(garbage_code, code)
     end
     return table.concat(garbage_code, sep)
 end
@@ -75,9 +74,14 @@ function GarbageCodeInserter.process(code, garbage_blocks)
     if type(garbage_blocks) ~= "number" then
         error("garbage_blocks must be a number", 2)
     end
-    local prefix_garbage = generateGarbage(garbage_blocks)
-    local suffix_garbage = generateGarbage(garbage_blocks)
-    return table.concat({prefix_garbage, code, suffix_garbage}, "\n")
+    local ok, parsed = Parser.parse(code)
+    if not ok then return code end
+    local prefix = generateGarbage(garbage_blocks)
+    local last = parsed.root.body[#parsed.root.body]
+    if last and (last.kind == "StatReturn" or last.kind == "StatBreak" or last.kind == "StatContinue") then
+        return prefix .. "\n" .. code
+    end
+    return prefix .. "\n" .. code .. "\n" .. generateGarbage(garbage_blocks)
 end
 
 function GarbageCodeInserter.setSeed(seed)

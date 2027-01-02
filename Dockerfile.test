@@ -47,4 +47,4 @@ COPY . /repo
 RUN mkdir -p /opt/gmod/garrysmod/lua/autorun && \
     cp /repo/tests/gmod_test_runner.lua /opt/gmod/garrysmod/lua/autorun/hercules_test_runner.lua
 
-CMD ["sh", "-c", "lua5.4 tests/test_manifest.lua && lua5.4 tests/test.lua --verbose && python3 tests/comprehensive_runner.py"]
+CMD ["sh", "-c", "python3 -m unittest discover -s tests -p test_parser_transpiler.py && python3 tools/build_parser.py --check && lua5.4 tests/test_manifest.lua && lua5.4 tests/test_parser.lua && lua5.4 tests/test.lua --verbose && python3 tests/comprehensive_runner.py"]

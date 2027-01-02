@@ -105,11 +105,25 @@ luaX.LUA_QS = "'%s'"
 luaX.LUA_COMPAT_LSTR = 1;
 function luaX:init()
 	local tokens, enums = {}, {}
-	for v in string.gmatch(self.RESERVED, "[^\n]+") do
-		local _, _, tok, str = string.find(v, "(%S+)%s+(%S+)")
-		tokens[tok] = str;
-		enums[str] = tok
-	end;
+	local start = 1
+	while start <= #self.RESERVED do
+		local newline = self.RESERVED:find("\n", start, true) or (#self.RESERVED + 1)
+		local line = self.RESERVED:sub(start, newline - 1)
+		local first = 1
+		while line:sub(first, first) == " " or line:sub(first, first) == "\t" do first = first + 1 end
+		local space = first
+		while space <= #line and line:sub(space, space) ~= " " and line:sub(space, space) ~= "\t" do
+			space = space + 1
+		end
+		if space < #line then
+			local value = space + 1
+			while line:sub(value, value) == " " or line:sub(value, value) == "\t" do value = value + 1 end
+			local tok, str = line:sub(first, space - 1), line:sub(value)
+			tokens[tok] = str
+			enums[str] = tok
+		end
+		start = newline + 1
+	end
 	self.tokens = tokens;
 	self.enums = enums
 end;
@@ -130,7 +144,9 @@ function luaX:chunkid(source, bufflen)
 			end;
 			out = out .. source
 		else
-			local len = string.find(source, "[\n\r]")
+			local lf = source:find("\n", 1, true)
+			local cr = source:find("\r", 1, true)
+			local len = (lf and cr and math.min(lf, cr)) or lf or cr
 			len = len and (len - 1) or # source;
 			bufflen = bufflen - # (" [string \"...\"] ")
 			if len > bufflen then
@@ -149,7 +165,8 @@ function luaX:chunkid(source, bufflen)
 end;
 function luaX:token2str(ls, token)
 	if string.sub(token, 1, 3) ~= "TK_" then
-		if string.find(token, "%c") then
+		local byte = token:byte(1)
+		if #token == 1 and byte and (byte < 32 or byte == 127) then
 			return string.format("char(%d)", string.byte(token))
 		end;
 		return token
@@ -210,7 +227,7 @@ function luaX:setinput(L, ls, z, source)
 	self:nextc(ls)
 end;
 function luaX:check_next(ls, set)
-	if not string.find(set, ls.current, 1, 1) then
+	if #ls.current ~= 1 or not set:find(ls.current, 1, true) then
 		return false
 	end;
 	self:save_and_next(ls)
@@ -277,13 +294,19 @@ function luaX:trydecpoint(ls, Token)
 	end
 end;
 function luaX:read_numeral(ls, Token)
+	local function digit(c)
+		return #c == 1 and c >= "0" and c <= "9"
+	end
+	local function word(c)
+		return #c == 1 and ((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or digit(c) or c == "_")
+	end
 	repeat
 		self:save_and_next(ls)
-	until string.find(ls.current, "%D") and ls.current ~= "."
+	until not digit(ls.current) and ls.current ~= "."
 	if self:check_next(ls, "Ee") then
 		self:check_next(ls, "+-")
 	end;
-	while string.find(ls.current, "^%w$") or ls.current == "_" do
+	while word(ls.current) do
 		self:save_and_next(ls)
 	end;
 	self:buffreplace(ls, ".", ls.decpoint)
@@ -369,11 +392,11 @@ function luaX:read_string(ls, del, Token)
 				self:save(ls, "\n")
 				self:inclinenumber(ls)
 			elseif c ~= "EOZ" then
-				local i = string.find("abfnrtv", c, 1, 1)
+				local i = #c == 1 and ("abfnrtv"):find(c, 1, true)
 				if i then
 					self:save(ls, string.sub("\a\b\f\n\r\t\v", i, i))
 					self:nextc(ls)
-				elseif not string.find(c, "%d") then
+				elseif #c ~= 1 or c < "0" or c > "9" then
 					self:save_and_next(ls)
 				else
 					c, i = 0, 0;
@@ -381,7 +404,7 @@ function luaX:read_string(ls, del, Token)
 						c = 10 * c + ls.current;
 						self:nextc(ls)
 						i = i + 1
-					until i >= 3 or not string.find(ls.current, "%d")
+					until i >= 3 or #ls.current ~= 1 or ls.current < "0" or ls.current > "9"
 					if c > 255 then
 						self:lexerror(ls, "escape sequence too large", "TK_STRING")
 					end;
@@ -472,7 +495,7 @@ function luaX:llex(ls, Token)
 				else
 					return "TK_CONCAT"
 				end
-			elseif not string.find(c, "%d") then
+			elseif #c ~= 1 or c < "0" or c > "9" then
 				return "."
 			else
 				self:read_numeral(ls, Token)
@@ -481,15 +504,15 @@ function luaX:llex(ls, Token)
 		elseif c == "EOZ" then
 			return "TK_EOS"
 		else
-			if string.find(c, "%s") then
+			if c == " " or c == "\t" or c == "\n" or c == "\r" or c == "\v" or c == "\f" then
 				self:nextc(ls)
-			elseif string.find(c, "%d") then
+			elseif #c == 1 and c >= "0" and c <= "9" then
 				self:read_numeral(ls, Token)
 				return "TK_NUMBER"
-			elseif string.find(c, "[_%a]") then
+			elseif #c == 1 and ((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or c == "_") then
 				repeat
 					c = self:save_and_next(ls)
-				until c == "EOZ" or not string.find(c, "[_%w]")
+				until #c ~= 1 or not ((c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9") or c == "_")
 				local ts = ls.buff;
 				local tok = self.enums[ts]
 				if tok then
@@ -631,7 +654,7 @@ luaP.opnames = {}
 luaP.OpCode = {}
 luaP.ROpCode = {}
 local i = 0;
-for v in string.gmatch([[
+local opcode_names = [[
 	MOVE LOADK LOADBOOL LOADNIL GETUPVAL
 	GETGLOBAL GETTABLE SETGLOBAL SETUPVAL SETTABLE
 	NEWTABLE SELF ADD SUB MUL
@@ -640,12 +663,27 @@ for v in string.gmatch([[
 	LE TEST TESTSET CALL TAILCALL
 	RETURN FORLOOP FORPREP TFORLOOP SETLIST
 	CLOSE CLOSURE VARARG
-	]], "%S+") do
-	local n = "OP_" .. v;
-	luaP.opnames[i] = v;
-	luaP.OpCode[n] = i;
-	luaP.ROpCode[i] = n;
-	i = i + 1
+	]]
+local opcode_start = 1
+while opcode_start <= #opcode_names do
+	local char = opcode_names:sub(opcode_start, opcode_start)
+	if char == " " or char == "\t" or char == "\n" or char == "\r" then
+		opcode_start = opcode_start + 1
+	else
+		local opcode_end = opcode_start
+		while opcode_end <= #opcode_names do
+			char = opcode_names:sub(opcode_end, opcode_end)
+			if char == " " or char == "\t" or char == "\n" or char == "\r" then break end
+			opcode_end = opcode_end + 1
+		end
+		local v = opcode_names:sub(opcode_start, opcode_end - 1)
+		local n = "OP_" .. v;
+		luaP.opnames[i] = v;
+		luaP.OpCode[n] = i;
+		luaP.ROpCode[i] = n;
+		i = i + 1
+		opcode_start = opcode_end
+	end
 end;
 luaP.NUM_OPCODES = i;
 luaP.OpArgMask = {

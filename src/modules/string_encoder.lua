@@ -1,4 +1,5 @@
 local StringEncoder = {}
+local Source = require("Parser/Source")
 
 local function generateRandomName(len)
     len = len or math.random(8, 12)
@@ -20,12 +21,7 @@ local function caesarCipher(data, offset)
     local i = 1
     while i <= #data do
         local byte = data:byte(i)
-        if byte == 92 and i < #data then
-            local next_byte = data:byte(i + 1)
-            table.insert(result, string.char(byte))
-            table.insert(result, string.char(next_byte))
-            i = i + 1
-        elseif isValidChar(byte) then
+        if isValidChar(byte) then
             local new_byte
             if byte >= 48 and byte <= 57 then
                 new_byte = ((byte - 48 + offset) % 10) + 48
@@ -43,29 +39,23 @@ local function caesarCipher(data, offset)
     return table.concat(result)
 end
 
-local function findStringEnd(code, pos, quote)
-    pos = pos + 1
-    while pos <= #code do
-        local c = code:sub(pos, pos)
-        if c == "\\" then
-            pos = pos + 2
-        elseif c == quote then
-            return pos + 1
-        else
-            pos = pos + 1
-        end
-    end
-    return pos
-end
-
 function StringEncoder.process(code)
-    local random_decrypt_name = generateRandomName()
-    local random_isvalidchar_name = generateRandomName()
-    local random_result_name = generateRandomName()
-    local random_code_name = generateRandomName()
-    local random_offset_name = generateRandomName()
-    local random_byte_name = generateRandomName()
-    local random_new_byte_name = generateRandomName()
+    local root = Source.parse(code)
+    if not root then return code end
+    local names = Source.names(root)
+    local function unique_name()
+        local name
+        repeat name = generateRandomName() until not names[name]
+        names[name] = true
+        return name
+    end
+    local random_decrypt_name = unique_name()
+    local random_isvalidchar_name = unique_name()
+    local random_result_name = unique_name()
+    local random_code_name = unique_name()
+    local random_offset_name = unique_name()
+    local random_byte_name = unique_name()
+    local random_new_byte_name = unique_name()
 
     local decode_function = [[
 local function ]] .. random_isvalidchar_name .. [[(]] .. random_byte_name .. [[)
@@ -94,64 +84,25 @@ local function ]] .. random_decrypt_name .. [[(]] .. random_code_name .. [[, ]] 
 end
 ]]
 
-    local parts = {}
-    local pos = 1
-
-    while pos <= #code do
-        local ch = code:sub(pos, pos)
-
-        if ch == "[" and code:sub(pos + 1, pos + 1) == "[" then
-            local _, end_pos = code:find("]]", pos + 2, true)
-            if end_pos then
-                table.insert(parts, code:sub(pos, end_pos))
-                pos = end_pos + 1
-            else
-                table.insert(parts, ch)
-                pos = pos + 1
+    local lines, edits, literals = Source.offsets(code), {}, {}
+    Source.walk(root, function(node, parent, field)
+        if node.kind ~= "ExprConstantString" or (parent and parent.kind == "Record" and field == "key") then return end
+        local first, last = Source.span(code, lines, node)
+        if not first then return end
+        literals[#literals + 1] = { first = first, last = last, value = node.value }
+    end)
+    table.sort(literals, function(a, b) return a.first < b.first end)
+    for _, literal in ipairs(literals) do
+        local offset = 1
+        for i = 1, #literal.value do
+            local byte = literal.value:byte(i)
+            if isValidChar(byte) and (byte < 48 or byte > 57) then
+                offset = math.max(offset, math.random(1, 25))
             end
-            goto continue
         end
-
-        if ch == "-" and code:sub(pos + 1, pos + 1) == "-" then
-            local nl = code:find("\n", pos)
-            if nl then
-                table.insert(parts, code:sub(pos, nl))
-                pos = nl + 1
-            else
-                table.insert(parts, code:sub(pos))
-                pos = #code + 1
-            end
-            goto continue
-        end
-
-        if ch == '"' or ch == "'" then
-            local quote = ch
-            local end_pos = findStringEnd(code, pos, quote)
-            local str_content = code:sub(pos + 1, end_pos - 2)
-            local offset = 0
-            for i = 1, #str_content do
-                local b = str_content:byte(i)
-                if isValidChar(b) then
-                    if b >= 48 and b <= 57 then
-                        offset = math.max(offset, 1)
-                    else
-                        offset = math.max(offset, math.random(1, 25))
-                    end
-                end
-            end
-            if offset == 0 then offset = 1 end
-            local encoded_str = caesarCipher(str_content, offset)
-            table.insert(parts, random_decrypt_name .. "(" .. quote .. encoded_str .. quote .. ", " .. offset .. ")")
-            pos = end_pos
-            goto continue
-        end
-
-        table.insert(parts, ch)
-        pos = pos + 1
-        ::continue::
+        Source.edit(edits, literal.first, literal.last, "(" .. random_decrypt_name .. "(" .. string.format("%q", caesarCipher(literal.value, offset)) .. ", " .. offset .. "))")
     end
-
-    return decode_function .. "\n" .. table.concat(parts)
+    return decode_function .. "\n" .. Source.apply(code, edits)
 end
 
 return StringEncoder
