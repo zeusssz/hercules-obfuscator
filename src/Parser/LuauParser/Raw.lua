@@ -6,7 +6,7 @@
 -- // Parser Settings
 
 
--- [retranspile] top-level locals moved into the H namespace table (scope-aware)
+-- Parser module locals are namespaced to stay below Lua's 200-local limit.
 local H = {}
 
  H.LuauIntegerType2 = false
@@ -260,10 +260,10 @@ buffer.writeu16(H.SimpleTokens, 94 * 2, 276) -- ^=
 
 -- // Lookups for Lexer
 
- H.HexDigits= {}
- H.HexVal= {}
- H.Digits= {}
- H.Alpha= {}
+ H.HexDigits     = {}
+ H.HexVal     = {}
+ H.Digits     = {}
+ H.Alpha     = {}
 
  H.Spaces = {
 	[09] = true, -- \t
@@ -315,8 +315,8 @@ end -- 'a'-'f'
 
 -- // Lexer helper
 
-H.fixupQuotedString = function (data)
-if #data == 0 or not string.find(data, "\\") then
+H.fixupQuotedString = function (data )
+	if #data == 0 or not string.find(data, "\\") then
 		return true, data
 	end
 
@@ -326,14 +326,14 @@ if #data == 0 or not string.find(data, "\\") then
 	local write = 0
 	local i = 0
 
-	while i < size do
-local __DARKLUA_CONTINUE_10=false repeat		local ch = buffer.readu8(src, i)
+	while i < size do local __hercules_loop_9 = false; repeat
+		local ch = buffer.readu8(src, i)
 
 		if ch ~= 92 then -- not '\'
 			buffer.writeu8(buf, write, ch)
-			write =write+ 1
-			i =i+ 1
-__DARKLUA_CONTINUE_10=true			break
+			write = write + 1
+			i = i + 1
+			break
 		end
 
 		if i + 1 == size then
@@ -341,16 +341,16 @@ __DARKLUA_CONTINUE_10=true			break
 		end
 
 		local escape = buffer.readu8(src, i + 1)
-		i =i+ 2 -- skip \ and the escape char
+		i = i + 2 -- skip \ and the escape char
 
 		if escape == 10 then -- \n
 			buffer.writeu8(buf, write, 10)
-			write =write+ 1
+			write = write + 1
 		elseif escape == 13 then -- \r
 			buffer.writeu8(buf, write, 10)
-			write =write+ 1
+			write = write + 1
 			if i < size and buffer.readu8(src, i) == 10 then
-				i =i+ 1
+				i = i + 1
 			end
 		elseif escape == 0 then
 			return false, nil
@@ -366,16 +366,16 @@ __DARKLUA_CONTINUE_10=true			break
 					return false, nil
 				end
 
-				local hexVal = (H.Digits[c] and{(c - 48 )}or{(bit32.bor(c, 32) - 97 + 10
-)})[1]				code = 16 * code + hexVal
+				local hexVal = (H.Digits[c] and {c - 48} or {bit32.bor(c, 32) - 97 + 10})[1]
+				code = 16 * code + hexVal
 			end
 
 			buffer.writeu8(buf, write, code)
-			write =write+ 1
-			i =i+ 2
+			write = write + 1
+			i = i + 2
 		elseif escape == 122 then -- 'z'
 			while i < size and H.Spaces[buffer.readu8(src, i)] do
-				i =i+ 1
+				i = i + 1
 			end
 		elseif escape == 117 then -- 'u'
 			if i + 3 > size then
@@ -384,7 +384,7 @@ __DARKLUA_CONTINUE_10=true			break
 			if buffer.readu8(src, i) ~= 123 then
 				return false, nil
 			end -- '{'
-			i =i+ 1
+			i = i + 1
 
 			if buffer.readu8(src, i) == 125 then
 				return false, nil
@@ -408,9 +408,9 @@ __DARKLUA_CONTINUE_10=true			break
 					return false, nil
 				end
 
-				local hexVal = (H.Digits[c] and{(c - 48 )}or{(bit32.bor(c, 32) - 97 + 10
-)})[1]				code = 16 * code + hexVal
-				i =i+ 1
+				local hexVal = (H.Digits[c] and {c - 48} or {bit32.bor(c, 32) - 97 + 10})[1]
+				code = 16 * code + hexVal
+				i = i + 1
 			end
 
 			if not ended then
@@ -418,26 +418,26 @@ __DARKLUA_CONTINUE_10=true			break
 					return false, nil
 				end
 			end
-			i =i+ 1 -- skip '}'
+			i = i + 1 -- skip '}'
 
 			if code < 0x80 then
 				buffer.writeu8(buf, write, code)
-				write =write+ 1
+				write = write + 1
 			elseif code < 0x800 then
 				buffer.writeu8(buf, write, bit32.bor(0xC0, bit32.rshift(code, 6)))
 				buffer.writeu8(buf, write + 1, bit32.bor(0x80, bit32.band(code, 0x3F)))
-				write =write+ 2
+				write = write + 2
 			elseif code < 0x10000 then
 				buffer.writeu8(buf, write, bit32.bor(0xE0, bit32.rshift(code, 12)))
 				buffer.writeu8(buf, write + 1, bit32.bor(0x80, bit32.band(bit32.rshift(code, 6), 0x3F)))
 				buffer.writeu8(buf, write + 2, bit32.bor(0x80, bit32.band(code, 0x3F)))
-				write =write+ 3
+				write = write + 3
 			elseif code < 0x110000 then
 				buffer.writeu8(buf, write, bit32.bor(0xF0, bit32.rshift(code, 18)))
 				buffer.writeu8(buf, write + 1, bit32.bor(0x80, bit32.band(bit32.rshift(code, 12), 0x3F)))
 				buffer.writeu8(buf, write + 2, bit32.bor(0x80, bit32.band(bit32.rshift(code, 6), 0x3F)))
 				buffer.writeu8(buf, write + 3, bit32.bor(0x80, bit32.band(code, 0x3F)))
-				write =write+ 4
+				write = write + 4
 			else
 				return false, nil
 			end
@@ -454,7 +454,7 @@ __DARKLUA_CONTINUE_10=true			break
 						break
 					end
 					code = 10 * code + (c - 48)
-					i =i+ 1
+					i = i + 1
 				end
 
 				if code > 255 then
@@ -462,19 +462,19 @@ __DARKLUA_CONTINUE_10=true			break
 				end
 
 				buffer.writeu8(buf, write, code)
-				write =write+ 1
+				write = write + 1
 			else
 				buffer.writeu8(buf, write, H.Escapes[escape] or escape)
-				write =write+ 1
+				write = write + 1
 			end
 		end
-__DARKLUA_CONTINUE_10=true until true if not __DARKLUA_CONTINUE_10 then break end	end
+	until true; if __hercules_loop_9 then break end end
 
 	return true, buffer.readstring(buf, 0, write)
 end
 
-H.fixupMultilineString = function (data)
-if #data == 0 then
+H.fixupMultilineString = function (data )
+	if #data == 0 then
 		return data
 	end
 
@@ -484,8 +484,8 @@ if #data == 0 then
 	return data
 end
 
-H.ToString = function (t, data, codepoint)
-if t == 0 then
+H.ToString = function (t , data , codepoint )
+	if t == 0 then
 		return "<eof>"
 	elseif t == 257 then
 		return "'=='"
@@ -535,52 +535,52 @@ if t == 0 then
 		return "'|='"
 	elseif t == 278 or t == 279 then
 		if data then
-			return string.format('"%s"', tostring(data))
-else
+			return ("\"" .. tostring(data) .. "\"")
+		else
 			return "string"
 		end
 	elseif t == 266 then
 		if data then
-			return string.format('`%s{', tostring(data))
-else
+			return ("`" .. tostring(data) .. "{")
+		else
 			return "the beginning of an interpolated string"
 		end
 	elseif t == 267 then
 		if data then
-			return string.format('}%s{', tostring(data))
-else
+			return ("}" .. tostring(data) .. "{")
+		else
 			return "the middle of an interpolated string"
 		end
 	elseif t == 268 then
 		if data then
-			return string.format('}%s`', tostring(data))
-else
+			return ("}" .. tostring(data) .. "`")
+		else
 			return "the end of an interpolated string"
 		end
 	elseif t == 269 then
 		if data then
-			return string.format('`%s`', tostring(data))
-else
+			return ("`" .. tostring(data) .. "`")
+		else
 			return "interpolated string"
 		end
 	elseif t == 280 then
 		if data then
-			return string.format("'%s'", tostring(data))
-else
+			return ("'" .. tostring(data) .. "'")
+		else
 			return "number"
 		end
 	elseif t == 281 then
 		if data then
-			return string.format("'%s'", tostring(data))
-else
+			return ("'" .. tostring(data) .. "'")
+		else
 			return "identifier"
 		end
 	elseif t == 282 then
 		return "comment"
 	elseif t == 284 then
 		if data then
-			return string.format("'%s'", tostring(data))
-else
+			return ("'" .. tostring(data) .. "'")
+		else
 			return "attribute"
 		end
 	elseif t == 285 then
@@ -595,8 +595,8 @@ else
 		if codepoint then
 			local confusable = H.Confusables[codepoint]
 			if confusable then
-				return string.format("Unicode character %s (did you mean '%s'?)", tostring(string.format("U+%x", codepoint)), tostring(confusable))
-end
+				return ("Unicode character " .. tostring(string.format("U+%x", codepoint)) .. " (did you mean '" .. tostring(confusable) .. "'?)")
+			end
 			return string.format("Unicode character U+%x", codepoint)
 		else
 			return "invalid UTF-8 sequence"
@@ -605,8 +605,8 @@ end
 		if t < 256 then
 			return string.format("'%c'", t)
 		elseif H.ReversedKeywords[t] then
-			return string.format("'%s'", tostring(H.ReversedKeywords[t]))
-else
+			return ("'" .. tostring(H.ReversedKeywords[t]) .. "'")
+		else
 			return "<unknown>"
 		end
 	end
@@ -614,8 +614,8 @@ end
 
 -- // Parser Helpers
 
-H.isLiteralTable = function (expr)
-if expr.kind ~= "ExprTable" then
+H.isLiteralTable = function (expr )
+	if expr.kind ~= "ExprTable" then
 		return false
 	end
 
@@ -634,8 +634,8 @@ end
 
 -- // Attributes
 
-H.deprecatedArgsValidator = function (attrLoc, args)
-local errors= {}
+H.deprecatedArgsValidator = function (attrLoc , args   )
+	local errors    = {}
 	if #args == 0 then
 		return errors
 	end
@@ -662,12 +662,12 @@ local errors= {}
 			if keyString ~= "use" and keyString ~= "reason" then
 				table.insert(errors, {
 					location = item.key.location,
-					message = string.format([[Unknown argument '%s' for @deprecated. Only string constants for 'use' and 'reason' are allowed]], tostring(keyString)),
+					message = ("Unknown argument '" .. tostring(keyString) .. "' for @deprecated. Only string constants for 'use' and 'reason' are allowed"),
 				})
 			elseif item.value.kind ~= "ExprConstantString" then
 				table.insert(errors, {
 					location = item.value.location,
-					message = string.format("Only constant string allowed as value for '%s'", tostring(keyString)),
+					message = ("Only constant string allowed as value for '" .. tostring(keyString) .. "'"),
 				})
 			end
 		else
@@ -697,8 +697,8 @@ end
 -- // Main
 
  H.options = {}
--- // Settings init
 
+-- // Settings init
 
  H.captureComments = H.options.captureComments
  H.storeCstData = H.options.storeCstData
@@ -714,7 +714,7 @@ end
  H.line = 0
  H.lineOffset = 0
 
- H.braceStack= {}
+ H.braceStack    = {}
  H.braceStackSize = 0
 
 -- // Current Token State
@@ -734,29 +734,29 @@ end
  H.prev_end_col = 0
 
 -- Payload
- H.token_string= nil
- H.token_aux= nil
- H.token_codepoint= nil
+ H.token_string  = nil
+ H.token_aux  = nil
+ H.token_codepoint  = nil
 
 -- // Parser init
 
  H.recursionCounter = 0
 
- H.commentLocations= {}
+ H.commentLocations    = {}
  H.hotcomments = {}
- H.parseErrors= {}
- H.declaredExportBindings= {}
+ H.parseErrors    = {}
+ H.declaredExportBindings     = {}
  H.hasModuleReturn = false
- H.classesWithinModule= {}
+ H.classesWithinModule     = {}
+
+
+
+
+
+
+
 
 -- // Suspect State
-
-
-
-
-
-
-
 
  H.next_type = 0 -- Eof
  H.next_start_line = 0
@@ -765,9 +765,9 @@ end
  H.next_start_col = 0
  H.next_end_col = 0
 
- H.next_codepoint= nil
- H.next_string= nil
- H.next_aux= nil
+ H.next_codepoint  = nil
+ H.next_string  = nil
+ H.next_aux  = nil
 
  H.suspect_type = 0 -- Eof sentinel
 
@@ -778,14 +778,14 @@ H.matchRecovery[0] = 1 -- Eof
 
 -- // Stacks
 
- H.functionStack= { { vararg = true, loopDepth = 0 } }
+ H.functionStack    = { { vararg = true, loopDepth = 0 } }
 
- H.localStack= {}
- H.localMap= {}
+ H.localStack    = {}
+ H.localMap     = {}
 
 -- // Lexer // --
 
-H.lex = function (skip_comments)
+H.lex = function (skip_comments )
 	local ptr = H.offset
 	local cur_line = H.line
 	local cur_line_offset = H.lineOffset
@@ -814,21 +814,21 @@ H.lex = function (skip_comments)
 		local c = buffer.readu8(buff, ptr)
 
 		if c == 32 or c == 9 then -- space or tab
-			ptr =ptr+ 1
+			ptr = ptr + 1
 		elseif c == 10 then -- \n
-			cur_line =cur_line+ 1
-			ptr =ptr+ 1
+			cur_line = cur_line + 1
+			ptr = ptr + 1
 			cur_line_offset = ptr
 		elseif c == 13 then -- \r
 			if ptr + 1 < sourceSize and buffer.readu8(buff, ptr + 1) == 10 then
-				ptr =ptr+ 2
-				cur_line =cur_line+ 1
+				ptr = ptr + 2
+				cur_line = cur_line + 1
 				cur_line_offset = ptr
 			else
-				ptr =ptr+ 1
+				ptr = ptr + 1
 			end
 		elseif c == 11 or c == 12 then -- \v, \f
-			ptr =ptr+ 1
+			ptr = ptr + 1
 		else
 			break -- not whitespace
 		end
@@ -843,14 +843,14 @@ H.lex = function (skip_comments)
 	local ch = buffer.readu8(buff, ptr)
 	local characterType = buffer.readu8(IdentifierCharactersLookup, ch)
 	local start_ptr = ptr
-	ptr =ptr+ 1 -- Consume current char
+	ptr = ptr + 1 -- Consume current char
 
 	-- Identifiers / Keywords
 	if characterType == 1 then
 		while ptr < sourceSize do
 			local c = buffer.readu8(buff, ptr)
 			if buffer.readu8(IdentifierCharactersLookup, c) ~= 0 then
-				ptr =ptr+ 1
+				ptr = ptr + 1
 			else
 				break
 			end
@@ -936,14 +936,14 @@ H.lex = function (skip_comments)
 			local numberCharacterType = buffer.readu8(IdentifierCharactersLookup, numberChar)
 
 			if numberCharacterType == 2 or numberChar == 46 or numberChar == 95 then
-				ptr =ptr+ 1
+				ptr = ptr + 1
 			elseif numberChar == 101 or numberChar == 69 then -- e / E
-				ptr =ptr+ 1
+				ptr = ptr + 1
 
 				if ptr < sourceSize then
 					local exp_ch = buffer.readu8(buff, ptr)
 					if exp_ch == 43 or exp_ch == 45 then -- + / -
-						ptr =ptr+ 1
+						ptr = ptr + 1
 					end
 				end
 			else
@@ -955,7 +955,7 @@ H.lex = function (skip_comments)
 			local suffixChar = buffer.readu8(buff, ptr)
 
 			if buffer.readu8(IdentifierCharactersLookup, suffixChar) ~= 0 then
-				ptr =ptr+ 1
+				ptr = ptr + 1
 			else
 				break
 			end
@@ -974,36 +974,36 @@ H.lex = function (skip_comments)
 			if c == delim then
 				break
 			elseif c == 92 then -- \
-				ptr =ptr+ 1
+				ptr = ptr + 1
 				if ptr < sourceSize then
 					local esc = buffer.readu8(buff, ptr)
 					if esc == 10 then -- \n
-						cur_line =cur_line+ 1
+						cur_line = cur_line + 1
 						cur_line_offset = ptr + 1
 					elseif esc == 13 then -- \r
 						if ptr + 1 < sourceSize and buffer.readu8(buff, ptr + 1) == 10 then
-							cur_line =cur_line+ 1
-							ptr =ptr+ 1
+							cur_line = cur_line + 1
+							ptr = ptr + 1
 							cur_line_offset = ptr + 1
 						end
 					elseif esc == 122 then -- z
-						ptr =ptr+ 1
+						ptr = ptr + 1
 						while ptr < sourceSize do
 							local wc = buffer.readu8(buff, ptr)
 							if wc == 32 or wc == 9 or wc == 10 or wc == 13 or wc == 11 or wc == 12 then
 								if wc == 10 then
-									cur_line =cur_line+ 1
+									cur_line = cur_line + 1
 									cur_line_offset = ptr + 1
 								elseif wc == 13 then
 									if ptr + 1 < sourceSize and buffer.readu8(buff, ptr + 1) == 10 then
-										ptr =ptr+ 1
-										cur_line =cur_line+ 1
+										ptr = ptr + 1
+										cur_line = cur_line + 1
 										cur_line_offset = ptr + 1
 									end
 								end
-								ptr =ptr+ 1
+								ptr = ptr + 1
 							else
-								ptr =ptr- 1
+								ptr = ptr - 1
 								break
 							end
 						end
@@ -1013,7 +1013,7 @@ H.lex = function (skip_comments)
 				H.next_type = 286 -- BrokenString
 				break
 			end
-			ptr =ptr+ 1
+			ptr = ptr + 1
 		end
 
 		if H.next_type == 286 then -- BrokenString
@@ -1023,59 +1023,59 @@ H.lex = function (skip_comments)
 		else
 			H.next_type = 279 -- QuotedString
 			H.next_string = buffer.readstring(buff, content_start, ptr - content_start)
-			H.next_aux = delim == 39 and 0 or 1
-			ptr =ptr+ 1 -- consume closing delim
+			H.next_aux = (delim == 39 and {0} or {1})[1]
+			ptr = ptr + 1 -- consume closing delim
 		end
 
 		-- Operators & Punctuation
 	elseif buffer.readu16(SimpleTokensLookup, ch * 2) ~= 0 then
 		local directToken = buffer.readu16(SimpleTokensLookup, ch * 2)
-		local next_ch = (ptr < sourceSize and{(buffer.readu8(buff, ptr) )}or{0
-})[1]		if H.bitwise and (ch == 60 or ch == 62) and next_ch == ch then
-			ptr =ptr+ 1
-			local third_ch = (ptr < sourceSize and{(buffer.readu8(buff, ptr) )}or{0
-})[1]			if third_ch == 61 then
-				ptr =ptr+ 1
-				H.next_type = ch == 60 and 313 or 314
+		local next_ch = (ptr < sourceSize and {buffer.readu8(buff, ptr)} or {0})[1]
+		if H.bitwise and (ch == 60 or ch == 62) and next_ch == ch then
+			ptr = ptr + 1
+			local third_ch = (ptr < sourceSize and {buffer.readu8(buff, ptr)} or {0})[1]
+			if third_ch == 61 then
+				ptr = ptr + 1
+				H.next_type = (ch == 60 and {313} or {314})[1]
 			else
-				H.next_type = ch == 60 and 290 or 312
+				H.next_type = (ch == 60 and {290} or {312})[1]
 			end
 		elseif H.bitwise and (ch == 38 or ch == 124) and next_ch == 61 then
-			ptr =ptr+ 1
-			H.next_type = ch == 38 and 315 or 316
+			ptr = ptr + 1
+			H.next_type = (ch == 38 and {315} or {316})[1]
 		elseif directToken > 255 and next_ch == 61 then
-			ptr =ptr+ 1
+			ptr = ptr + 1
 			H.next_type = directToken
 		else
 			H.next_type = ch
 		end
 	elseif ch == 45 then -- '-'
-		local next_ch = (ptr < sourceSize and{(buffer.readu8(buff, ptr) )}or{0
-})[1]		if next_ch == 62 then -- ->
-			ptr =ptr+ 1
+		local next_ch = (ptr < sourceSize and {buffer.readu8(buff, ptr)} or {0})[1]
+		if next_ch == 62 then -- ->
+			ptr = ptr + 1
 			H.next_type = 263 -- SkinnyArrow
 		elseif next_ch == 61 then -- -=
-			ptr =ptr+ 1
+			ptr = ptr + 1
 			H.next_type = 271 -- SubAssign
 		elseif next_ch == 45 then -- -- Comment
-			ptr =ptr+ 1
+			ptr = ptr + 1
 			local comment_start = ptr
 
 			-- Block Comment --[
 			local is_block = false
 			if ptr < sourceSize and buffer.readu8(buff, ptr) == 91 then
 				local sep_start = ptr
-				ptr =ptr+ 1
+				ptr = ptr + 1
 				local count = 0
 				while ptr < sourceSize and buffer.readu8(buff, ptr) == 61 do
-					ptr =ptr+ 1
-					count =count+ 1
+					ptr = ptr + 1
+					count = count + 1
 				end
 
 				if ptr < sourceSize and buffer.readu8(buff, ptr) == 91 then
 					-- Found long comment
 					is_block = true
-					ptr =ptr+ 1
+					ptr = ptr + 1
 					local found_end = false
 
 					while ptr < sourceSize do
@@ -1084,8 +1084,8 @@ H.lex = function (skip_comments)
 							local c2_idx = ptr + 1
 							local close_count = 0
 							while c2_idx < sourceSize and buffer.readu8(buff, c2_idx) == 61 do
-								c2_idx =c2_idx+ 1
-								close_count =close_count+ 1
+								c2_idx = c2_idx + 1
+								close_count = close_count + 1
 							end
 							if close_count == count and c2_idx < sourceSize and buffer.readu8(buff, c2_idx) == 93 then
 								ptr = c2_idx + 1
@@ -1093,10 +1093,10 @@ H.lex = function (skip_comments)
 								break
 							end
 						elseif c == 10 then -- \n
-							cur_line =cur_line+ 1
+							cur_line = cur_line + 1
 							cur_line_offset = ptr + 1
 						end
-						ptr =ptr+ 1
+						ptr = ptr + 1
 					end
 
 					if not found_end then
@@ -1117,7 +1117,7 @@ H.lex = function (skip_comments)
 					if c == 10 or c == 13 then
 						break
 					end -- \n or \r
-					ptr =ptr+ 1
+					ptr = ptr + 1
 				end
 				H.next_type = 282 -- Comment
 			end
@@ -1132,36 +1132,36 @@ H.lex = function (skip_comments)
 			H.next_type = 45 -- '-'
 		end
 	elseif ch == 46 then -- '.'
-		local next_ch = (ptr < sourceSize and{(buffer.readu8(buff, ptr) )}or{0
-})[1]		if next_ch == 46 then -- ..
-			ptr =ptr+ 1
-			local third_ch = (ptr < sourceSize and{(buffer.readu8(buff, ptr) )}or{0
-})[1]			if third_ch == 46 then -- ...
-				ptr =ptr+ 1
+		local next_ch = (ptr < sourceSize and {buffer.readu8(buff, ptr)} or {0})[1]
+		if next_ch == 46 then -- ..
+			ptr = ptr + 1
+			local third_ch = (ptr < sourceSize and {buffer.readu8(buff, ptr)} or {0})[1]
+			if third_ch == 46 then -- ...
+				ptr = ptr + 1
 				H.next_type = 262 -- Dot3
 			elseif third_ch == 61 then -- ..=
-				ptr =ptr+ 1
+				ptr = ptr + 1
 				H.next_type = 277 -- ConcatAssign
 			else
 				H.next_type = 261 -- Dot2
 			end
 		else
 			if buffer.readu8(IdentifierCharactersLookup, next_ch) == 2 then
-				ptr =ptr- 1 -- Backtrack
+				ptr = ptr - 1 -- Backtrack
 				local n_start = ptr
 				while ptr < sourceSize do
 					local numberChar = buffer.readu8(buff, ptr)
 					local numberCharacterType = buffer.readu8(IdentifierCharactersLookup, numberChar)
 
 					if numberCharacterType == 2 or numberChar == 46 or numberChar == 95 then
-						ptr =ptr+ 1
+						ptr = ptr + 1
 					elseif numberChar == 101 or numberChar == 69 then -- e / E
-						ptr =ptr+ 1
+						ptr = ptr + 1
 
 						if ptr < sourceSize then
 							local exp_ch = buffer.readu8(buff, ptr)
 							if exp_ch == 43 or exp_ch == 45 then -- + / -
-								ptr =ptr+ 1
+								ptr = ptr + 1
 							end
 						end
 					else
@@ -1173,7 +1173,7 @@ H.lex = function (skip_comments)
 					local suffixChar = buffer.readu8(buff, ptr)
 
 					if buffer.readu8(IdentifierCharactersLookup, suffixChar) ~= 0 then
-						ptr =ptr+ 1
+						ptr = ptr + 1
 					else
 						break
 					end
@@ -1186,14 +1186,14 @@ H.lex = function (skip_comments)
 			end
 		end
 	elseif ch == 47 then -- '/'
-		local next_ch = (ptr < sourceSize and{(buffer.readu8(buff, ptr) )}or{0
-})[1]		if next_ch == 61 then
-			ptr =ptr+ 1
+		local next_ch = (ptr < sourceSize and {buffer.readu8(buff, ptr)} or {0})[1]
+		if next_ch == 61 then
+			ptr = ptr + 1
 			H.next_type = 273 -- DivAssign
 		elseif next_ch == 47 then
-			ptr =ptr+ 1
+			ptr = ptr + 1
 			if ptr < sourceSize and buffer.readu8(buff, ptr) == 61 then
-				ptr =ptr+ 1
+				ptr = ptr + 1
 				H.next_type = 274 -- FloorDivAssign
 			else
 				H.next_type = 265 -- FloorDiv
@@ -1203,7 +1203,7 @@ H.lex = function (skip_comments)
 		end
 	elseif ch == 58 then -- ':'
 		if ptr < sourceSize and buffer.readu8(buff, ptr) == 58 then
-			ptr =ptr+ 1
+			ptr = ptr + 1
 			H.next_type = 264 -- DoubleColon
 		else
 			H.next_type = 58
@@ -1213,7 +1213,7 @@ H.lex = function (skip_comments)
 	elseif ch == 123 or ch == 125 then
 		if ch == 123 then
 			if H.braceStackSize > 0 then
-				H.braceStackSize =H.braceStackSize+ 1
+				H.braceStackSize = H.braceStackSize + 1
 				H.braceStack[H.braceStackSize] = H.BraceType.Normal
 			end
 			H.next_type = ch
@@ -1223,7 +1223,7 @@ H.lex = function (skip_comments)
 			else
 				local top = H.braceStack[H.braceStackSize]
 				H.braceStack[H.braceStackSize] = nil
-				H.braceStackSize =H.braceStackSize- 1
+				H.braceStackSize = H.braceStackSize - 1
 				if top ~= H.BraceType.InterpolatedString then
 					H.next_type = ch
 				else
@@ -1236,7 +1236,7 @@ H.lex = function (skip_comments)
 						if c == 96 then -- `
 							H.next_type = 268 -- InterpStringEnd
 							H.next_string = buffer.readstring(buff, sectionStart, ptr - sectionStart)
-							ptr =ptr+ 1
+							ptr = ptr + 1
 							sectionDone = true
 							break
 						elseif c == 13 or c == 10 then -- \r / \n
@@ -1250,21 +1250,21 @@ H.lex = function (skip_comments)
 								and buffer.readu8(buff, ptr + 1) == 117
 								and buffer.readu8(buff, ptr + 2) == 123
 							then
-								ptr =ptr+ 3
+								ptr = ptr + 3
 							else
-								ptr =ptr+ 1 -- consume '\'
+								ptr = ptr + 1 -- consume '\'
 
 								if ptr < sourceSize then
 									local esc = buffer.readu8(buff, ptr)
 
 									if esc == 13 then -- \r
 										if ptr + 1 < sourceSize and buffer.readu8(buff, ptr + 1) == 10 then
-											cur_line =cur_line+ 1
-											ptr =ptr+ 1
+											cur_line = cur_line + 1
+											ptr = ptr + 1
 											cur_line_offset = ptr + 1
 										end
 									elseif esc == 122 then -- z
-										ptr =ptr+ 1
+										ptr = ptr + 1
 										while ptr < sourceSize do
 											local wc = buffer.readu8(buff, ptr)
 											if
@@ -1279,48 +1279,48 @@ H.lex = function (skip_comments)
 											end
 
 											if wc == 10 then
-												cur_line =cur_line+ 1
+												cur_line = cur_line + 1
 												cur_line_offset = ptr + 1
 											elseif
 												wc == 13
 												and ptr + 1 < sourceSize
 												and buffer.readu8(buff, ptr + 1) == 10
 											then
-												ptr =ptr+ 1
-												cur_line =cur_line+ 1
+												ptr = ptr + 1
+												cur_line = cur_line + 1
 												cur_line_offset = ptr + 1
 											end
 
-											ptr =ptr+ 1
+											ptr = ptr + 1
 										end
 									elseif esc == 10 then -- \n
-										cur_line =cur_line+ 1
+										cur_line = cur_line + 1
 										cur_line_offset = ptr + 1
-										ptr =ptr+ 1
+										ptr = ptr + 1
 									else
-										ptr =ptr+ 1
+										ptr = ptr + 1
 									end
 								end
 							end
 						elseif c == 123 then -- {
-							H.braceStackSize =H.braceStackSize+ 1
+							H.braceStackSize = H.braceStackSize + 1
 							H.braceStack[H.braceStackSize] = H.BraceType.InterpolatedString
 
 							if ptr + 1 < sourceSize and buffer.readu8(buff, ptr + 1) == 123 then
 								H.next_type = 289 -- BrokenInterpDoubleBrace
 								H.next_string = buffer.readstring(buff, sectionStart, ptr - sectionStart)
-								ptr =ptr+ 2
+								ptr = ptr + 2
 								sectionDone = true
 								break
 							end
 
 							H.next_type = 267 -- InterpStringMid
 							H.next_string = buffer.readstring(buff, sectionStart, ptr - sectionStart)
-							ptr =ptr+ 1
+							ptr = ptr + 1
 							sectionDone = true
 							break
 						else
-							ptr =ptr+ 1
+							ptr = ptr + 1
 						end
 					end
 
@@ -1342,7 +1342,7 @@ H.lex = function (skip_comments)
 			if c == 96 then -- `
 				H.next_type = 269 -- InterpStringSimple
 				H.next_string = buffer.readstring(buff, sectionStart, ptr - sectionStart)
-				ptr =ptr+ 1
+				ptr = ptr + 1
 				sectionDone = true
 				break
 			elseif c == 13 or c == 10 then -- \r / \n
@@ -1356,20 +1356,20 @@ H.lex = function (skip_comments)
 					and buffer.readu8(buff, ptr + 1) == 117
 					and buffer.readu8(buff, ptr + 2) == 123
 				then
-					ptr =ptr+ 3
+					ptr = ptr + 3
 				else
-					ptr =ptr+ 1 -- consume '\'
+					ptr = ptr + 1 -- consume '\'
 					if ptr < sourceSize then
 						local esc = buffer.readu8(buff, ptr)
 
 						if esc == 13 then -- \r
 							if ptr + 1 < sourceSize and buffer.readu8(buff, ptr + 1) == 10 then
-								cur_line =cur_line+ 1
-								ptr =ptr+ 1
+								cur_line = cur_line + 1
+								ptr = ptr + 1
 								cur_line_offset = ptr + 1
 							end
 						elseif esc == 122 then -- z
-							ptr =ptr+ 1
+							ptr = ptr + 1
 							while ptr < sourceSize do
 								local wc = buffer.readu8(buff, ptr)
 								if wc ~= 32 and wc ~= 9 and wc ~= 13 and wc ~= 10 and wc ~= 11 and wc ~= 12 then
@@ -1377,44 +1377,44 @@ H.lex = function (skip_comments)
 								end
 
 								if wc == 10 then
-									cur_line =cur_line+ 1
+									cur_line = cur_line + 1
 									cur_line_offset = ptr + 1
 								elseif wc == 13 and ptr + 1 < sourceSize and buffer.readu8(buff, ptr + 1) == 10 then
-									ptr =ptr+ 1
-									cur_line =cur_line+ 1
+									ptr = ptr + 1
+									cur_line = cur_line + 1
 									cur_line_offset = ptr + 1
 								end
 
-								ptr =ptr+ 1
+								ptr = ptr + 1
 							end
 						elseif esc == 10 then -- \n
-							cur_line =cur_line+ 1
+							cur_line = cur_line + 1
 							cur_line_offset = ptr + 1
-							ptr =ptr+ 1
+							ptr = ptr + 1
 						else
-							ptr =ptr+ 1
+							ptr = ptr + 1
 						end
 					end
 				end
 			elseif c == 123 then -- {
-				H.braceStackSize =H.braceStackSize+ 1
+				H.braceStackSize = H.braceStackSize + 1
 				H.braceStack[H.braceStackSize] = H.BraceType.InterpolatedString
 
 				if ptr + 1 < sourceSize and buffer.readu8(buff, ptr + 1) == 123 then
 					H.next_type = 289 -- BrokenInterpDoubleBrace
 					H.next_string = buffer.readstring(buff, sectionStart, ptr - sectionStart)
-					ptr =ptr+ 2
+					ptr = ptr + 2
 					sectionDone = true
 					break
 				end
 
 				H.next_type = 266 -- InterpStringBegin
 				H.next_string = buffer.readstring(buff, sectionStart, ptr - sectionStart)
-				ptr =ptr+ 1
+				ptr = ptr + 1
 				sectionDone = true
 				break
 			else
-				ptr =ptr+ 1
+				ptr = ptr + 1
 			end
 		end
 
@@ -1424,12 +1424,12 @@ H.lex = function (skip_comments)
 	elseif ch == 91 then -- [
 		local count = 0
 		while ptr < sourceSize and buffer.readu8(buff, ptr) == 61 do
-			ptr =ptr+ 1
-			count =count+ 1
+			ptr = ptr + 1
+			count = count + 1
 		end
 
 		if ptr < sourceSize and buffer.readu8(buff, ptr) == 91 then
-			ptr =ptr+ 1
+			ptr = ptr + 1
 			-- Long String
 			local ls_start = ptr
 			local found = false
@@ -1440,8 +1440,8 @@ H.lex = function (skip_comments)
 					local cc = 0
 
 					while c2 < sourceSize and buffer.readu8(buff, c2) == 61 do
-						c2 =c2+ 1
-						cc =cc+ 1
+						c2 = c2 + 1
+						cc = cc + 1
 					end
 
 					if cc == count and c2 < sourceSize and buffer.readu8(buff, c2) == 93 then
@@ -1453,10 +1453,10 @@ H.lex = function (skip_comments)
 						break
 					end
 				elseif buffer.readu8(buff, ptr) == 10 then
-					cur_line =cur_line+ 1
+					cur_line = cur_line + 1
 					cur_line_offset = ptr + 1
 				end
-				ptr =ptr+ 1
+				ptr = ptr + 1
 			end
 			if not found then
 				H.next_type = 286 -- BrokenString
@@ -1468,7 +1468,7 @@ H.lex = function (skip_comments)
 		end
 	elseif ch == 64 then -- @
 		if ptr < sourceSize and buffer.readu8(buff, ptr) == 91 then
-			ptr =ptr+ 1
+			ptr = ptr + 1
 			H.next_type = 285 -- AttributeOpen
 		else
 			H.next_type = 284 -- Attribute
@@ -1476,11 +1476,11 @@ H.lex = function (skip_comments)
 				local first = buffer.readu8(buff, ptr)
 				if buffer.readu8(IdentifierCharactersLookup, first) == 1 then
 					local name_start = ptr
-					ptr =ptr+ 1
+					ptr = ptr + 1
 					while ptr < sourceSize do
 						local c = buffer.readu8(buff, ptr)
 						if buffer.readu8(IdentifierCharactersLookup, c) ~= 0 then
-							ptr =ptr+ 1
+							ptr = ptr + 1
 						else
 							break
 						end
@@ -1526,7 +1526,7 @@ H.lex = function (skip_comments)
 					end
 
 					cp = bit32.lshift(cp, 6) + bit32.band(c, 0x3F)
-					ptr =ptr+ 1
+					ptr = ptr + 1
 				end
 
 				if ok then
@@ -1551,8 +1551,8 @@ end
 
 -- // Parser Interface
 H.fillNext = function ()
-	while true do
-local __DARKLUA_CONTINUE_38=false repeat		H.lex(not H.captureComments) -- writes to next_*
+	while true do local __hercules_loop_37 = false; repeat
+		H.lex(not H.captureComments) -- writes to next_*
 
 		if H.next_type == 282 or H.next_type == 283 or H.next_type == 287 then -- Comment / BlockComment / BrokenComment
 			if H.captureComments then
@@ -1568,17 +1568,17 @@ local __DARKLUA_CONTINUE_38=false repeat		H.lex(not H.captureComments) -- writes
 				})
 			end
 
-			if H.next_type == 282 and H.next_string and string.byte(H.next_string , 1) == 33 then -- Comment and '!'
+			if H.next_type == 282 and H.next_string and string.byte(H.next_string  , 1) == 33 then -- Comment and '!'
 				if H.hotcomments == H.EmptyArray then
 					H.hotcomments = {}
 				end
 				local text = H.next_string
-local ending = #text
+				local ending = #text
 
 				while ending > 0 do
 					local byte = string.byte(text, ending)
 					if byte and H.Spaces[byte] then
-						ending =ending- 1
+						ending = ending - 1
 					else
 						break
 					end
@@ -1594,17 +1594,17 @@ local ending = #text
 						},
 						content = string.sub(text, 2, ending),
 					}
-)
+				)
 			end
 
 			if H.next_type == 287 then
 				return
 			end -- BrokenComment
-__DARKLUA_CONTINUE_38=true			break
+			break
 		end
 
-		break
-until true if not __DARKLUA_CONTINUE_38 then break end	end
+		__hercules_loop_37 = true; break
+	until true; if __hercules_loop_37 then break end end
 end
 
 H.nextLexeme = function ()
@@ -1631,14 +1631,14 @@ end
 -- // Parser Commons
 
 H.snapshot = function ()
-return {
+	return {
 		begin = vector.create(H.token_start_line, H.token_start_col),
 		end_ = vector.create(H.token_end_line, H.token_end_col),
 	}
 end
 
 H.getprev = function ()
-return {
+	return {
 		begin = vector.create(H.prev_start_line, H.prev_start_col),
 		end_ = vector.create(H.prev_end_line, H.prev_end_col),
 	}
@@ -1646,15 +1646,15 @@ end
 
 -- // Error reports
 
-H.positionsEqual = function (a, b)
-return a.x == b.x and a.y == b.y
+H.positionsEqual = function (a , b )
+	return a.x == b.x and a.y == b.y
 end
 
-H.locationsEqual = function (a, b)
-return H.positionsEqual(a.begin, b.begin) and H.positionsEqual(a.end_, b.end_)
+H.locationsEqual = function (a , b )
+	return H.positionsEqual(a.begin, b.begin) and H.positionsEqual(a.end_, b.end_)
 end
 
-H.report = function (loc, fmt, ...)
+H.report = function (loc , fmt , ... )
 	if #H.parseErrors > 0 and H.locationsEqual(H.parseErrors[#H.parseErrors].location, loc) then
 		return
 	end
@@ -1670,11 +1670,11 @@ H.report = function (loc, fmt, ...)
 	end
 
 	if #H.parseErrors >= H.LuauParseErrorLimit and not H.options.noErrorLimit then
-		error(string.format('Reached error limit (%s)', tostring(H.LuauParseErrorLimit)), 0)
+		error(("Reached error limit (" .. tostring(H.LuauParseErrorLimit) .. ")"), 0)
 	end
 end
 
-H.expectAndConsumeFail = function (type_, context)
+H.expectAndConsumeFail = function (type_ , context )
 	local typeString = H.ToString(type_)
 	local lexString = H.ToString(H.token_type, H.token_string, H.token_codepoint)
 
@@ -1686,10 +1686,10 @@ H.expectAndConsumeFail = function (type_, context)
 end
 
 H.expectMatchAndConsumeFail = function (
-	type_,
-	begin_type,
-	line,
-	column,
+	type_ ,
+	begin_type ,
+	line ,
+	column ,
 	extra
 )
 	local typeString = H.ToString(type_)
@@ -1719,8 +1719,8 @@ H.expectMatchAndConsumeFail = function (
 	end
 end
 
-H.expectAndConsume = function (type_, context)
-if H.token_type ~= type_ then
+H.expectAndConsume = function (type_ , context )
+	if H.token_type ~= type_ then
 		H.expectAndConsumeFail(type_, context)
 
 		if H.next_type == type_ then
@@ -1736,13 +1736,13 @@ if H.token_type ~= type_ then
 end
 
 H.expectMatchAndConsume = function (
-	value,
-	begin_type,
-	line,
-	column,
+	value ,
+	begin_type ,
+	line ,
+	column ,
 	searchForMissing
 )
-if H.token_type ~= value then
+	if H.token_type ~= value then
 		H.expectMatchAndConsumeFail(value, begin_type, line, column)
 
 		if searchForMissing then
@@ -1773,8 +1773,8 @@ if H.token_type ~= value then
 	return true
 end
 
-H.expectMatchEndAndConsume = function (type_, begin_type, line, column)
-if H.token_type ~= type_ then
+H.expectMatchEndAndConsume = function (type_ , begin_type , line , column )
+	if H.token_type ~= type_ then
 		if H.suspect_type ~= 0 and H.suspect_line > line then
 			H.expectMatchAndConsumeFail(
 				type_,
@@ -1812,13 +1812,13 @@ end
 -- // Ast reports
 
 H.reportStatError = function (
-	location,
-	exprs,
-	stats,
-	fmt,
+	location ,
+	exprs   ,
+	stats   ,
+	fmt ,
 	...
 )
-H.report(location, fmt, ...)
+	H.report(location, fmt, ...)
 
 	return {
 		kind = "StatError",
@@ -1830,12 +1830,12 @@ H.report(location, fmt, ...)
 end
 
 H.reportExprError = function (
-	location,
-	exprs,
-	fmt,
+	location ,
+	exprs   ,
+	fmt ,
 	...
 )
-H.report(location, fmt, ...)
+	H.report(location, fmt, ...)
 
 	return {
 		kind = "ExprError",
@@ -1846,12 +1846,12 @@ H.report(location, fmt, ...)
 end
 
 H.reportTypeError = function (
-	location,
-	types,
-	fmt,
+	location ,
+	types   ,
+	fmt ,
 	...
 )
-H.report(location, fmt, ...)
+	H.report(location, fmt, ...)
 
 	return {
 		kind = "TypeError",
@@ -1863,23 +1863,23 @@ H.report(location, fmt, ...)
 end
 
 H.reportMissingTypeError = function (
-	parseErrorLocation,
-	astErrorLocation,
-	fmt,
+	parseErrorLocation ,
+	astErrorLocation ,
+	fmt ,
 	...
 )
-H.report(parseErrorLocation, fmt, ...)
+	H.report(parseErrorLocation, fmt, ...)
 
 	return {
 		kind = "TypeError",
 		location = astErrorLocation,
-		types = H.EmptyArray ,
+		types = H.EmptyArray    ,
 		isMissing = true,
 		messageIndex = #H.parseErrors,
 	}
 end
 
-H.reportNameError = function (context)
+H.reportNameError = function (context )
 	local currString = H.ToString(H.token_type, H.token_string, H.token_codepoint)
 	if context then
 		H.report(H.snapshot(), "Expected identifier when parsing %s, got %s", context, currString)
@@ -1890,10 +1890,10 @@ end
 
 -- // Locals Helpers
 
-H.restoreLocals = function (offset)
+H.restoreLocals = function (offset )
 	for i = #H.localStack, offset + 1, -1 do
 		local l = H.localStack[i]
-H.localMap[l.name] = l.shadow
+		H.localMap[l.name] = l.shadow
 	end
 
 	for i = #H.localStack, offset + 1, -1 do
@@ -1901,8 +1901,8 @@ H.localMap[l.name] = l.shadow
 	end
 end
 
-H.pushLocal = function (binding)
-local name = binding.name.value
+H.pushLocal = function (binding )
+	local name = binding.name.value
 	local shadow = H.localMap[name]
 
 	local local_ = {
@@ -1916,24 +1916,24 @@ local name = binding.name.value
 		isExported = false,
 	}
 
-H.localMap[name] = local_
+	H.localMap[name] = local_
 	table.insert(H.localStack, local_)
 
 	return local_
 end
 
-H.incrementRecursionCounter = function (context)
-	H.recursionCounter =H.recursionCounter+ 1
+H.incrementRecursionCounter = function (context )
+	H.recursionCounter = H.recursionCounter + 1
 
 	if H.recursionCounter > 1000 then
-		local msg = string.format([[Exceeded allowed recursion depth; simplify your %s to make the code compile]], tostring(context))
-H.report(H.snapshot(), "%s", msg)
+		local msg = ("Exceeded allowed recursion depth; simplify your " .. tostring(context) .. " to make the code compile")
+		H.report(H.snapshot(), "%s", msg)
 		error(msg, 0)
 	end
 end
 
-H.isExprLValue = function (expr)
-if expr.kind == "ExprLocal" then
+H.isExprLValue = function (expr )
+	if expr.kind == "ExprLocal" then
 		local local_ = expr["local"]
 		return local_.isConst ~= true
 	end
@@ -1941,8 +1941,8 @@ if expr.kind == "ExprLocal" then
 	return H.ExprLValues[expr.kind] == true
 end
 
-H.reportLValueError = function (expr)
-if expr.kind == "ExprLocal" and expr["local"].isConst == true then
+H.reportLValueError = function (expr )
+	if expr.kind == "ExprLocal" and expr["local"].isConst == true then
 		return H.reportExprError(
 			expr.location,
 			{ expr },
@@ -1967,22 +1967,22 @@ end
 
  H.ParserFunctions = {}
 
-H.parseNameScalars = function (context)
-if H.token_type ~= 281 then
+H.parseNameScalars = function (context )
+	if H.token_type ~= 281 then
 		H.reportNameError(context)
 		return nil, H.token_start_line, H.token_start_col, H.token_end_line, H.token_end_col
 	end
 
 	local name = H.token_string
-local startLine, startColumn = H.token_start_line, H.token_start_col
+	local startLine, startColumn = H.token_start_line, H.token_start_col
 	local endLine, endColumn = H.token_end_line, H.token_end_col
 
 	H.nextLexeme()
 	return name, startLine, startColumn, endLine, endColumn
 end
 
-H.parseNameOptImpl = function (context)
-local name, startLine, startColumn, endLine, endColumn = H.parseNameScalars(context)
+H.parseNameOptImpl = function (context )
+	local name, startLine, startColumn, endLine, endColumn = H.parseNameScalars(context)
 	if not name then
 		return nil
 	end
@@ -1995,7 +1995,7 @@ local name, startLine, startColumn, endLine, endColumn = H.parseNameScalars(cont
 		},
 	}
 
-return result
+	return result
 end
 
 -- Type ::=
@@ -2004,9 +2004,9 @@ end
 --      `{' [PropList] `}' |
 --      `(' [TypeList] `)' `->` ReturnType
 --      `typeof` Type
-H.parseTypeSuffixImpl = function (type_, beginLine, beginColumn)
-local parts = {}
-if type_ then
+H.parseTypeSuffixImpl = function (type_ , beginLine , beginColumn )
+	local parts = {}
+	if type_ then
 		table.insert(parts, type_)
 	end
 
@@ -2016,8 +2016,8 @@ if type_ then
 	local isIntersection = false
 	local optionalCount = 0
 
-	local separatorPositions= H.storeCstData and{} or nil
-	local leadingPosition= nil
+	local separatorPositions    = (H.storeCstData and {{}} or {nil})[1]
+	local leadingPosition  = nil
 
 	while true do
 		local t = H.token_type
@@ -2049,9 +2049,9 @@ if type_ then
 			local loc = H.snapshot()
 			H.nextLexeme()
 
-			table.insert(parts, { kind = "TypeOptional", location = loc } )
+			table.insert(parts, { kind = "TypeOptional", location = loc }  )
 
-			optionalCount =optionalCount+ 1
+			optionalCount = optionalCount + 1
 			isUnion = true
 		elseif t == 38 then
 			H.nextLexeme()
@@ -2107,7 +2107,7 @@ if type_ then
 
 	if isUnion then
 		local node = { kind = "TypeUnion", location = loc, types = parts }
-if separatorPositions then
+		if separatorPositions then
 			node.cstNode = {
 				kind = "CstTypeUnion",
 				leadingPosition = leadingPosition,
@@ -2119,7 +2119,7 @@ if separatorPositions then
 
 	if isIntersection then
 		local node = { kind = "TypeIntersection", location = loc, types = parts }
-if separatorPositions then
+		if separatorPositions then
 			node.cstNode = {
 				kind = "CstTypeIntersection",
 				leadingPosition = leadingPosition,
@@ -2132,13 +2132,13 @@ if separatorPositions then
 	return parts[1]
 end
 
-H.parseTypeImpl = function (inDeclarationContext)
-local oldRec = H.recursionCounter
+H.parseTypeImpl = function (inDeclarationContext )
+	local oldRec = H.recursionCounter
 	-- recursion counter is incremented in parseSimpleType and/or parseTypeSuffix
 
 	local beginLine, beginColumn = H.token_start_line, H.token_start_col
 
-	local type_= nil
+	local type_  = nil
 
 	if H.token_type ~= 124 and H.token_type ~= 38 then
 		type_ = H.ParserFunctions.parseSimpleType(false, inDeclarationContext or false)
@@ -2152,19 +2152,19 @@ local oldRec = H.recursionCounter
 end
 
 H.parseOptionalTypeImpl = function ()
-if H.token_type == 58 then
+	if H.token_type == 58 then
 		H.nextLexeme()
 		return H.parseTypeImpl(false)
 	else
 		return nil
 	end
 end
-H.parseBinding = function (isConst)
-local name, startLine, startColumn, endLine, endColumn = H.parseNameScalars("variable name")
+H.parseBinding = function (isConst )
+	local name, startLine, startColumn, endLine, endColumn = H.parseNameScalars("variable name")
 	name = name or "%error-id%"
 
-	local colonPos = (H.storeCstData and H.token_type == 58 and{(vector.create(H.token_start_line, H.token_start_col) )}or{nil
-})[1]	local annotation = H.parseOptionalTypeImpl()
+	local colonPos = (H.storeCstData and H.token_type == 58 and {vector.create(H.token_start_line, H.token_start_col)} or {nil})[1]
+	local annotation = H.parseOptionalTypeImpl()
 
 	return {
 		name = { value = name },
@@ -2178,9 +2178,9 @@ local name, startLine, startColumn, endLine, endColumn = H.parseNameScalars("var
 	}
 end
 
-H.parseVariadicArgumentTypePackImpl = function ()	-- Generic: a...
-
-if H.token_type == 281 and H.next_type == 262 then
+H.parseVariadicArgumentTypePackImpl = function ()
+	-- Generic: a...
+	if H.token_type == 281 and H.next_type == 262 then
 		local name, startLine, startColumn = H.parseNameScalars("generic name")
 		local endStartLine, endStartColumn = H.token_start_line, H.token_start_col
 		local endLine, endColumn = H.token_end_line, H.token_end_col
@@ -2194,10 +2194,10 @@ if H.token_type == 281 and H.next_type == 262 then
 				begin = vector.create(startLine, startColumn),
 				end_ = vector.create(endLine, endColumn),
 			},
-			genericName = name ,
+			genericName = name  ,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			node.cstNode = {
 				kind = "CstTypePackGeneric",
 				ellipsisPosition = vector.create(endStartLine, endStartColumn),
@@ -2218,14 +2218,14 @@ end
 
 -- bindinglist ::= (binding | `...') [`,' bindinglist]
 H.parseBindingList = function (
-	result,
-	allowDot3,
-	commaPositions,
-	initialComma,
-	varargAnnotColonPos,
+	result   ,
+	allowDot3 ,
+	commaPositions   ,
+	initialComma ,
+	varargAnnotColonPos   ,
 	isConst
 )
-local localCommaPositions= commaPositions and{} or nil
+	local localCommaPositions    = (commaPositions and {{}} or {nil})[1]
 
 	if localCommaPositions and initialComma then
 		table.insert(localCommaPositions, initialComma)
@@ -2236,7 +2236,7 @@ local localCommaPositions= commaPositions and{} or nil
 			local varargLocation = H.snapshot()
 			H.nextLexeme()
 
-			local tailAnnotation= nil
+			local tailAnnotation  = nil
 			if H.token_type == 58 then
 				if varargAnnotColonPos then
 					varargAnnotColonPos[1] = vector.create(H.token_start_line, H.token_start_col)
@@ -2278,7 +2278,7 @@ local localCommaPositions= commaPositions and{} or nil
 end
 
 H.parseBlockNoScope = function ()
-local body= {}
+	local body    = {}
 
 	local prevPos = vector.create(H.prev_end_line, H.prev_end_col)
 
@@ -2318,7 +2318,7 @@ end
 -- chunk ::= {stat [`;']} [laststat [`;']]
 -- block ::= chunk
 H.parseBlock = function ()
-local localsBegin = #H.localStack
+	local localsBegin = #H.localStack
 	local result = H.parseBlockNoScope()
 	H.restoreLocals(localsBegin)
 	return result
@@ -2326,7 +2326,7 @@ end
 
 -- if exp then block {elseif exp then block} [else block] end
 H.parseIfImpl = function ()
-local startLine, startColumn = H.token_start_line, H.token_start_col
+	local startLine, startColumn = H.token_start_line, H.token_start_col
 
 	H.nextLexeme()
 
@@ -2335,7 +2335,7 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 	local Then_start_line, Then_start_col = H.token_start_line, H.token_start_col
 	local Then_end_line, Then_end_col = H.token_end_line, H.token_end_col
 
-	local thenLocation= nil
+	local thenLocation  = nil
 	if H.expectAndConsume(308, "if statement") then
 		thenLocation = {
 			begin = vector.create(Then_start_line, Then_start_col),
@@ -2345,9 +2345,9 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 
 	local thenbody = H.parseBlock()
 
-	local elsebody= nil
+	local elsebody  = nil
 	local endLine, endColumn = H.token_end_line, H.token_end_col
-	local elseLocation= nil
+	local elseLocation  = nil
 
 	if H.token_type == 295 then
 		thenbody.hasEnd = true
@@ -2410,7 +2410,7 @@ end
 
 -- while exp do block end
 H.parseWhileImpl = function ()
-local startLine, startColumn = H.token_start_line, H.token_start_col
+	local startLine, startColumn = H.token_start_line, H.token_start_col
 	H.nextLexeme()
 
 	local cond = H.ParserFunctions.parseExpr()
@@ -2421,13 +2421,13 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 	local Do_end_line, Do_end_col = H.token_end_line, H.token_end_col
 
 	local hasDo = H.expectAndConsume(293, "while loop")
-do local __DARKLUA_VAR=
-	H.functionStack[#H.functionStack]__DARKLUA_VAR.loopDepth =__DARKLUA_VAR.loopDepth+ 1
-end
+
+	H.functionStack[#H.functionStack].loopDepth = H.functionStack[#H.functionStack].loopDepth + 1
+
 	local body = H.parseBlock()
-do local __DARKLUA_VAR0=
-	H.functionStack[#H.functionStack]__DARKLUA_VAR0.loopDepth =__DARKLUA_VAR0.loopDepth- 1
-end
+
+	H.functionStack[#H.functionStack].loopDepth = H.functionStack[#H.functionStack].loopDepth - 1
+
 	local endLine, endColumn = H.token_end_line, H.token_end_col
 	local hasEnd = H.expectMatchEndAndConsume(296, Do_type, Do_start_line, Do_start_col)
 
@@ -2451,7 +2451,7 @@ end
 
 -- repeat block until exp
 H.parseRepeatImpl = function ()
-local startLine, startColumn = H.token_start_line, H.token_start_col
+	local startLine, startColumn = H.token_start_line, H.token_start_col
 
 	local Repeat_type = H.token_type
 	local Repeat_start_line, Repeat_start_col = H.token_start_line, H.token_start_col
@@ -2459,13 +2459,13 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 	H.nextLexeme() -- repeat
 
 	local localsBegin = #H.localStack
-do local __DARKLUA_VAR=
-	H.functionStack[#H.functionStack]__DARKLUA_VAR.loopDepth =__DARKLUA_VAR.loopDepth+ 1
-end
+
+	H.functionStack[#H.functionStack].loopDepth = H.functionStack[#H.functionStack].loopDepth + 1
+
 	local body = H.parseBlockNoScope()
-do local __DARKLUA_VAR0=
-	H.functionStack[#H.functionStack]__DARKLUA_VAR0.loopDepth =__DARKLUA_VAR0.loopDepth- 1
-end
+
+	H.functionStack[#H.functionStack].loopDepth = H.functionStack[#H.functionStack].loopDepth - 1
+
 	local untilLine, untilColumn = 0, 0
 	local hasUntil = H.expectMatchEndAndConsume(310, Repeat_type, Repeat_start_line, Repeat_start_col)
 	body.hasEnd = hasUntil
@@ -2488,7 +2488,7 @@ end
 		hasUntil = hasUntil,
 	}
 
-if H.storeCstData then
+	if H.storeCstData then
 		node.cstNode = {
 			kind = "CstStatRepeat",
 			untilPosition = vector.create(untilLine, untilColumn),
@@ -2500,7 +2500,7 @@ end
 
 -- do block end
 H.parseDoImpl = function ()
-local startLine, startColumn = H.token_start_line, H.token_start_col
+	local startLine, startColumn = H.token_start_line, H.token_start_col
 
 	local Do_type = H.token_type
 	local Do_start_line, Do_start_col = H.token_start_line, H.token_start_col
@@ -2524,16 +2524,16 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 		body.cstNode = {
 			kind = "CstStatDo",
 			statsStart = vector.create(statsStartLine, statsStartColumn),
-			endPosition = (body.hasEnd and{(vector.create(endStartLine, endStartColumn) )}or{(vector.create(0, 0))})[1],
+			endPosition = (body.hasEnd and {vector.create(endStartLine, endStartColumn)} or {vector.create(0, 0)})[1],
 		}
-end
+	end
 
 	return body
 end
 
 -- break
 H.parseBreakImpl = function ()
-local start = H.snapshot()
+	local start = H.snapshot()
 	H.nextLexeme() -- break
 
 	if H.functionStack[#H.functionStack].loopDepth == 0 then
@@ -2552,8 +2552,8 @@ local start = H.snapshot()
 end
 
 -- continue
-H.parseContinueImpl = function (start)
-if H.functionStack[#H.functionStack].loopDepth == 0 then
+H.parseContinueImpl = function (start )
+	if H.functionStack[#H.functionStack].loopDepth == 0 then
 		return H.reportStatError(
 			start,
 			{},
@@ -2570,8 +2570,8 @@ if H.functionStack[#H.functionStack].loopDepth == 0 then
 	}
 end
 
-H.extractAnnotationColonPositions = function (bindings)
-local positions= {}
+H.extractAnnotationColonPositions = function (bindings   )
+	local positions    = {}
 	for i, binding in ipairs(bindings) do
 		positions[i] = binding.colonPosition
 	end
@@ -2579,7 +2579,7 @@ local positions= {}
 end
 
 -- explist ::= {exp `,'} exp
-H.parseExprListImpl = function (result, commaPositions)
+H.parseExprListImpl = function (result   , commaPositions   )
 	table.insert(result, H.ParserFunctions.parseExpr())
 
 	while H.token_type == 44 do
@@ -2601,19 +2601,19 @@ end
 -- for binding `=' exp `,' exp [`,' exp] do block end |
 -- for bindinglist in explist do block end |
 H.parseForImpl = function ()
-local startLine, startColumn = H.token_start_line, H.token_start_col
+	local startLine, startColumn = H.token_start_line, H.token_start_col
 	H.nextLexeme() -- for
 
 	local varname = H.parseBinding()
 
 	if H.token_type == 61 then
-		local equalsPosition = (H.storeCstData and{(vector.create(H.token_start_line, H.token_start_col) )}or{nil
-})[1]		H.nextLexeme()
+		local equalsPosition = (H.storeCstData and {vector.create(H.token_start_line, H.token_start_col)} or {nil})[1]
+		H.nextLexeme()
 
 		local from = H.ParserFunctions.parseExpr()
 
-		local endCommaPosition= (H.storeCstData and{(vector.create(0, 0) )}or{nil
-})[1]		if H.expectAndConsume(44, "index range") then
+		local endCommaPosition  = (H.storeCstData and {vector.create(0, 0)} or {nil})[1]
+		if H.expectAndConsume(44, "index range") then
 			if endCommaPosition then
 				endCommaPosition = vector.create(H.prev_start_line, H.prev_start_col)
 			end
@@ -2621,8 +2621,8 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 
 		local to = H.ParserFunctions.parseExpr()
 
-		local stepCommaPosition= nil
-		local step= nil
+		local stepCommaPosition  = nil
+		local step  = nil
 
 		if H.token_type == 44 then
 			if H.storeCstData then
@@ -2640,14 +2640,14 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 		local hasDo = H.expectAndConsume(293, "for loop")
 
 		local localsBegin = #H.localStack
-do local __DARKLUA_VAR=		H.functionStack[#H.functionStack]__DARKLUA_VAR.loopDepth =__DARKLUA_VAR.loopDepth+ 1
-end
+		H.functionStack[#H.functionStack].loopDepth = H.functionStack[#H.functionStack].loopDepth + 1
+
 		local var = H.pushLocal(varname)
 
 		local body = H.parseBlock()
-do local __DARKLUA_VAR0=
-		H.functionStack[#H.functionStack]__DARKLUA_VAR0.loopDepth =__DARKLUA_VAR0.loopDepth- 1
-end		H.restoreLocals(localsBegin)
+
+		H.functionStack[#H.functionStack].loopDepth = H.functionStack[#H.functionStack].loopDepth - 1
+		H.restoreLocals(localsBegin)
 
 		local end_ = vector.create(H.token_end_line, H.token_end_col)
 		local hasEnd = H.expectMatchEndAndConsume(296, Do_type, Do_start_line, Do_start_col)
@@ -2671,7 +2671,7 @@ end		H.restoreLocals(localsBegin)
 			},
 		}
 
-if equalsPosition and endCommaPosition then
+		if equalsPosition and endCommaPosition then
 			node.cstNode = {
 				kind = "CstStatFor",
 				annotationColonPosition = varname.colonPosition,
@@ -2684,20 +2684,20 @@ if equalsPosition and endCommaPosition then
 		return node
 	else
 		local names = { varname }
-		local varsCommaPosition= H.storeCstData and{} or nil
+		local varsCommaPosition    = (H.storeCstData and {{}} or {nil})[1]
 
 		if H.token_type == 44 then
-			local initialCommaPos = (H.storeCstData and{(vector.create(H.token_start_line, H.token_start_col) )}or{nil
-})[1]			H.nextLexeme()
+			local initialCommaPos = (H.storeCstData and {vector.create(H.token_start_line, H.token_start_col)} or {nil})[1]
+			H.nextLexeme()
 			H.parseBindingList(names, false, varsCommaPosition, initialCommaPos)
 		end
 
 		local inLocation = H.snapshot()
 		local hasIn = H.expectAndConsume(301, "for loop")
 
-		local values= {}
+		local values    = {}
 
-		local valuesCommaPositions= H.storeCstData and{} or nil
+		local valuesCommaPositions    = (H.storeCstData and {{}} or {nil})[1]
 		H.parseExprListImpl(values, valuesCommaPositions)
 
 		local Do_type = H.token_type
@@ -2708,17 +2708,17 @@ if equalsPosition and endCommaPosition then
 		local hasDo = H.expectAndConsume(293, "for loop")
 
 		local localsBegin = #H.localStack
-do local __DARKLUA_VAR=		H.functionStack[#H.functionStack]__DARKLUA_VAR.loopDepth =__DARKLUA_VAR.loopDepth+ 1
-end
+		H.functionStack[#H.functionStack].loopDepth = H.functionStack[#H.functionStack].loopDepth + 1
+
 		local vars = {}
-for _, binding in ipairs(names) do
+		for _, binding in ipairs(names) do
 			table.insert(vars, H.pushLocal(binding))
 		end
 
 		local body = H.parseBlock()
-do local __DARKLUA_VAR0=
-		H.functionStack[#H.functionStack]__DARKLUA_VAR0.loopDepth =__DARKLUA_VAR0.loopDepth- 1
-end		H.restoreLocals(localsBegin)
+
+		H.functionStack[#H.functionStack].loopDepth = H.functionStack[#H.functionStack].loopDepth - 1
+		H.restoreLocals(localsBegin)
 
 		local end_ = vector.create(H.token_end_line, H.token_end_col)
 
@@ -2743,7 +2743,7 @@ end		H.restoreLocals(localsBegin)
 			},
 		}
 
-if varsCommaPosition and valuesCommaPositions then
+		if varsCommaPosition and valuesCommaPositions then
 			node.cstNode = {
 				kind = "CstStatForIn",
 				varsAnnotationColonPositions = H.extractAnnotationColonPositions(names),
@@ -2757,8 +2757,8 @@ if varsCommaPosition and valuesCommaPositions then
 end
 
 -- NAME
-H.parseNameExprImpl = function (context)
-local name, startLine, startColumn, endLine, endColumn = H.parseNameScalars(context)
+H.parseNameExprImpl = function (context )
+	local name, startLine, startColumn, endLine, endColumn = H.parseNameScalars(context)
 
 	if not name then
 		return {
@@ -2797,9 +2797,9 @@ end
 
 -- funcname ::= Name {`.' Name} [`:' Name]
 H.parseFunctionName = function ()
-local hasSelf = false
-	local debugname = (H.token_type == 281 and{H.token_string }or{nil
-})[1]
+	local hasSelf = false
+	local debugname = (H.token_type == 281 and {H.token_string} or {nil})[1]
+
 	-- parse funcname into a chain of indexing operators
 	local expr = H.parseNameExprImpl("function name")
 
@@ -2869,7 +2869,7 @@ local hasSelf = false
 		hasSelf = true
 	end
 
-	return expr , hasSelf, debugname
+	return expr  , hasSelf, debugname
 end
 
 H.shouldParseTypePack = function ()
@@ -2886,9 +2886,9 @@ H.shouldParseTypePack = function ()
 	return false
 end
 
-H.parseTypePackImpl = function ()	-- Variadic: ...T
-
-if H.token_type == 262 then
+H.parseTypePackImpl = function ()
+	-- Variadic: ...T
+	if H.token_type == 262 then
 		local startLine, startColumn = H.token_start_line, H.token_start_col
 		H.nextLexeme()
 		local varTy = H.parseTypeImpl(false)
@@ -2916,7 +2916,7 @@ if H.token_type == 262 then
 				begin = vector.create(startLine, startColumn),
 				end_ = vector.create(endLine, endColumn),
 			},
-			genericName = name ,
+			genericName = name  ,
 		}
 
 		if H.storeCstData then
@@ -2927,14 +2927,14 @@ if H.token_type == 262 then
 		end
 
 		return node
-end
+	end
 
 	-- TODO: shouldParseTypePack can be removed and parseTypePack can be called unconditionally instead
 	error("parseTypePack can't be called if shouldParseTypePack() returned false")
 end
 
 H.parseSimpleTypeOrPackImpl = function ()
-local oldRec = H.recursionCounter
+	local oldRec = H.recursionCounter
 	-- recursion counter is incremented in parseSimpleType
 
 	local beginLine, beginColumn = H.token_start_line, H.token_start_col
@@ -2951,18 +2951,18 @@ local oldRec = H.recursionCounter
 end
 
 H.parseGenericTypeListImpl = function (
-	withDefaultValues,
-	openPosRef,
-	commaPosRef,
+	withDefaultValues ,
+	openPosRef   ,
+	commaPosRef   ,
 	closePosRef
 )
-if H.token_type ~= 60 then
-		return H.EmptyArray , H.EmptyArray
-end
+	if H.token_type ~= 60 then
+		return H.EmptyArray    , H.EmptyArray
+	end
 
-	local names= {}
-	local namePacks= {}
-	local localCommaPositions= commaPosRef and{} or nil
+	local names    = {}
+	local namePacks    = {}
+	local localCommaPositions    = (commaPosRef and {{}} or {nil})[1]
 
 	if H.token_type == 60 then
 		local begin_type = H.token_type
@@ -2998,7 +2998,7 @@ end
 					local equalsLine, equalsColumn = H.token_start_line, H.token_start_col
 					H.nextLexeme()
 
-					local typePack= nil
+					local typePack  = nil
 					if H.shouldParseTypePack() then
 						typePack = H.parseTypePackImpl()
 					else
@@ -3016,13 +3016,13 @@ end
 						defaultValue = typePack,
 					}
 
-if H.storeCstData then
+					if H.storeCstData then
 						node.cstNode = {
 							kind = "CstGenericTypePack",
 							ellipsisPosition = vector.create(ellipsisLine, ellipsisColumn),
 							defaultEqualsPosition = vector.create(equalsLine, equalsColumn),
 						}
-end
+					end
 
 					table.insert(namePacks, node)
 				else
@@ -3037,13 +3037,13 @@ end
 						defaultValue = nil,
 					}
 
-if H.storeCstData then
+					if H.storeCstData then
 						node.cstNode = {
 							kind = "CstGenericTypePack",
 							ellipsisPosition = vector.create(ellipsisLine, ellipsisColumn),
 							defaultEqualsPosition = nil,
 						}
-end
+					end
 
 					table.insert(namePacks, node)
 				end
@@ -3062,12 +3062,12 @@ end
 						defaultValue = defaultType,
 					}
 
-if H.storeCstData then
+					if H.storeCstData then
 						node.cstNode = {
 							kind = "CstGenericType",
 							defaultEqualsPosition = vector.create(equalsLine, equalsColumn),
 						}
-end
+					end
 					table.insert(names, node)
 				else
 					if seenDefault then
@@ -3081,12 +3081,12 @@ end
 						defaultValue = nil,
 					}
 
-if H.storeCstData then
+					if H.storeCstData then
 						node.cstNode = {
 							kind = "CstGenericType",
 							defaultEqualsPosition = nil,
 						}
-end
+					end
 					table.insert(names, node)
 				end
 			end
@@ -3120,8 +3120,8 @@ end
 	return names, namePacks
 end
 
-H.parseOptionalReturnTypeImpl = function (returnSpecifierPosRef)
-if H.token_type == 58 or H.token_type == 263 then
+H.parseOptionalReturnTypeImpl = function (returnSpecifierPosRef   )
+	if H.token_type == 58 or H.token_type == 263 then
 		if H.token_type == 263 then
 			H.report(H.snapshot(), "Function return type annotations are written after ':' instead of '->'")
 		end
@@ -3153,11 +3153,11 @@ if H.token_type == 58 or H.token_type == 263 then
 end
 
 H.prepareFunctionArgumentsImpl = function (
-	start,
-	hasself,
+	start ,
+	hasself ,
 	args
 )
-local selfLocal= nil
+	local selfLocal  = nil
 	if hasself then
 		selfLocal = H.pushLocal({
 			name = { value = "self" },
@@ -3169,9 +3169,9 @@ local selfLocal= nil
 
 	if #args == 0 then
 		return selfLocal, H.EmptyArray
-end
+	end
 
-	local vars= {}
+	local vars    = {}
 	for _, arg in ipairs(args) do
 		table.insert(vars, H.pushLocal(arg))
 	end
@@ -3182,20 +3182,20 @@ end
 -- funcbody ::= `(' [parlist] `)' [`:' ReturnType] block end
 -- parlist ::= bindinglist [`,' `...'] | `...'
 H.parseFunctionBodyImpl = function (
-	hasself,
-	matchFunctionType,
-	matchFunctionLine,
-	matchFunctionColumn,
-	matchFunctionEndLine,
-	matchFunctionEndColumn,
-	debugname,
-	localName,
-	localNameLocation,
-	attributes,
-	cstAttrLists,
+	hasself ,
+	matchFunctionType ,
+	matchFunctionLine ,
+	matchFunctionColumn ,
+	matchFunctionEndLine ,
+	matchFunctionEndColumn ,
+	debugname ,
+	localName ,
+	localNameLocation ,
+	attributes ,
+	cstAttrLists   ,
 	isConst
 )
-local matchFunctionLocation = {
+	local matchFunctionLocation = {
 		begin = vector.create(matchFunctionLine, matchFunctionColumn),
 		end_ = vector.create(matchFunctionEndLine, matchFunctionEndColumn),
 	}
@@ -3204,7 +3204,7 @@ local matchFunctionLocation = {
 		start = attributes[1].location
 	end
 
-	local cstNode= nil
+	local cstNode  = nil
 	if H.storeCstData then
 		cstNode = {
 			kind = "CstExprFunction",
@@ -3218,7 +3218,7 @@ local matchFunctionLocation = {
 			varargAnnotationColonPosition = vector.create(0, 0),
 			returnSpecifierPosition = vector.create(0, 0),
 		}
-end
+	end
 
 	local openGenPosRef = cstNode and { cstNode.openGenericsPosition } or nil
 	local genCommaPosRef = cstNode and cstNode.genericsCommaPositions or nil
@@ -3249,26 +3249,26 @@ end
 
 	-- function (t: { a: number }) end
 
-	H.matchRecovery[41]=H.matchRecovery[41]+ 1
+	H.matchRecovery[41] = H.matchRecovery[41] + 1
 
 	local args = H.EmptyArray
-local vararg = false
-	local varargLocation= nil
-	local varargAnnotation= nil
+	local vararg = false
+	local varargLocation  = nil
+	local varargAnnotation  = nil
 
 	if H.token_type ~= 41 then
 		args = {}
-		local vaAnnotPosRef = cstNode and { cstNode.varargAnnotationColonPosition } or nil
+		local vaAnnotPosRef = cstNode and { cstNode.varargAnnotationColonPosition   } or nil
 
 		vararg, varargLocation, varargAnnotation =
-			H.parseBindingList(args, true, (cstNode and{cstNode.argsCommaPositions }or{nil})[1], nil, vaAnnotPosRef, false)
+			H.parseBindingList(args, true, (cstNode and {cstNode.argsCommaPositions} or {nil})[1], nil, vaAnnotPosRef, false)
 
 		if cstNode and vaAnnotPosRef then
 			cstNode.varargAnnotationColonPosition = vaAnnotPosRef[1]
 		end
 	end
 
-	local argLocation= nil
+	local argLocation  = nil
 	if Paren_type == 40 and H.token_type == 41 then
 		argLocation = {
 			begin = vector.create(Paren_line, Paren_col),
@@ -3277,7 +3277,7 @@ local vararg = false
 	end
 
 	H.expectMatchAndConsume(41, Paren_type, Paren_line, Paren_col, true)
-	H.matchRecovery[41]=H.matchRecovery[41]- 1
+	H.matchRecovery[41] = H.matchRecovery[41] - 1
 
 	local retSpecPosRef = cstNode and { cstNode.returnSpecifierPosition } or nil
 	local typelist = H.parseOptionalReturnTypeImpl(retSpecPosRef)
@@ -3285,7 +3285,7 @@ local vararg = false
 		cstNode.returnSpecifierPosition = retSpecPosRef[1]
 	end
 
-	local funLocal= nil
+	local funLocal  = nil
 	if localName then
 		local bindingLocation = localNameLocation or start
 		funLocal = H.pushLocal({
@@ -3294,13 +3294,13 @@ local vararg = false
 			annotation = nil,
 			colonPosition = nil,
 			isConst = isConst == true,
-		} )
+		}  )
 	end
 
 	local localsBegin = #H.localStack
 
 	local fun = { vararg = vararg, loopDepth = 0 }
-table.insert(H.functionStack, fun)
+	table.insert(H.functionStack, fun)
 
 	local selfLocal, vars = H.prepareFunctionArgumentsImpl(start, hasself, args)
 
@@ -3332,7 +3332,7 @@ table.insert(H.functionStack, fun)
 		argLocation = argLocation,
 	}
 
-if H.storeCstData and cstNode then
+	if H.storeCstData and cstNode then
 		cstNode.argsAnnotationColonPositions = H.extractAnnotationColonPositions(args)
 		node.cstNode = cstNode
 	end
@@ -3342,11 +3342,11 @@ end
 
 -- function funcname funcbody
 H.parseFunctionStatImpl = function (
-	attributes,
-	attributeStartLocation,
+	attributes ,
+	attributeStartLocation ,
 	cstAttrLists
 )
-local startPosition = vector.create(H.token_start_line, H.token_start_col)
+	local startPosition = vector.create(H.token_start_line, H.token_start_col)
 	if attributeStartLocation ~= nil then
 		startPosition = attributeStartLocation.begin
 	elseif #attributes > 0 then
@@ -3358,15 +3358,13 @@ local startPosition = vector.create(H.token_start_line, H.token_start_col)
 	local matchFunctionEndLine, matchFunctionEndColumn = H.token_end_line, H.token_end_col
 	H.nextLexeme()
 
-	local expr, hasSelf, debugname = H.parseFunctionName()
+	local expr , hasSelf, debugname = H.parseFunctionName()
 
 	if not H.isExprLValue(expr) then
-		expr = (H.LuauExportValueSyntax
-and{(H.reportLValueError(expr)
-)}or{(H.reportExprError(expr.location, { expr }, "Assigned expression must be a variable or a field")
-)})[1]	end
+		expr = (H.LuauExportValueSyntax and {H.reportLValueError(expr)} or {H.reportExprError(expr.location, { expr }, "Assigned expression must be a variable or a field")})[1]
+	end
 
-	H.matchRecovery[296]=H.matchRecovery[296]+ 1
+	H.matchRecovery[296] = H.matchRecovery[296] + 1
 
 	local body = H.parseFunctionBodyImpl(
 		hasSelf,
@@ -3383,7 +3381,7 @@ and{(H.reportLValueError(expr)
 		false
 	)
 
-	H.matchRecovery[296]=H.matchRecovery[296]- 1
+	H.matchRecovery[296] = H.matchRecovery[296] - 1
 
 	local node = {
 		kind = "StatFunction",
@@ -3395,7 +3393,7 @@ and{(H.reportLValueError(expr)
 		func = body,
 	}
 
-if H.storeCstData then
+	if H.storeCstData then
 		node.cstNode = {
 			kind = "CstStatFunction",
 			attrLists = cstAttrLists or {},
@@ -3407,15 +3405,15 @@ if H.storeCstData then
 end
 
 H.validateAttribute = function (
-	loc,
-	attributeName,
-	attributes,
+	loc ,
+	attributeName ,
+	attributes ,
 	args
 )
 	-- check if the attribute name is valid
 	local entry = H.kAttributeEntries[attributeName]
-	local type_= nil
-	local argsValidator= nil
+	local type_  = nil
+	local argsValidator         = nil
 
 	if entry then
 		type_ = entry.type
@@ -3440,7 +3438,7 @@ H.validateAttribute = function (
 
 		if argsValidator then
 			local validator = argsValidator
-local errors = validator(loc, args)
+			local errors = validator(loc, args)
 			for _, err in ipairs(errors) do
 				H.report(err.location, "%s", err.message)
 			end
@@ -3451,7 +3449,7 @@ local errors = validator(loc, args)
 end
 
 H.tableSeparator = function ()
-if H.token_type == 44 then
+	if H.token_type == 44 then
 		return 0
 	elseif H.token_type == 59 then
 		return 1
@@ -3460,17 +3458,17 @@ if H.token_type == 44 then
 	end
 end
 
-H.cstSeparatorPosition = function (separator)
-return (separator == nil and{(vector.create(0, 0) )}or{(vector.create(H.token_start_line, H.token_start_col)
-)})[1]end
+H.cstSeparatorPosition = function (separator )
+	return (separator == nil and {vector.create(0, 0)} or {vector.create(H.token_start_line, H.token_start_col)})[1]
+end
 
 -- tableconstructor ::= `{' [fieldlist] `}'
 -- fieldlist ::= field {fieldsep field} [fieldsep]
 -- field ::= `[' exp `]' `=' exp | Name `=' exp | exp
 -- fieldsep ::= `,' | `;'
 H.parseTableConstructorImpl = function ()
-local items = {}
-local cstItems= H.storeCstData and{} or nil
+	local items = {}
+	local cstItems    = (H.storeCstData and {{}} or {nil})[1]
 
 	local startLine, startColumn = H.token_start_line, H.token_start_col
 
@@ -3484,9 +3482,9 @@ local cstItems= H.storeCstData and{} or nil
 			lastElementIndent = H.token_start_col
 		end
 
-		local indexerOpenPos= nil
-		local indexerClosePos= nil
-		local equalsPos= nil
+		local indexerOpenPos  = nil
+		local indexerClosePos  = nil
+		local equalsPos  = nil
 
 		if H.token_type == 91 then
 			if cstItems then
@@ -3518,7 +3516,7 @@ local cstItems= H.storeCstData and{} or nil
 					key = key,
 					value = value,
 				}
-)
+			)
 
 			if cstItems then
 				local separator = H.tableSeparator()
@@ -3532,13 +3530,13 @@ local cstItems= H.storeCstData and{} or nil
 						separator = separator,
 						separatorPosition = H.cstSeparatorPosition(separator),
 					}
-)
+				)
 			end
 		elseif H.token_type == 281 and H.next_type == 61 then
 			local name, nameStartLine, nameStartColumn, nameEndLine, nameEndColumn = H.parseNameScalars("table field")
 			local fieldName = name
 
-if H.expectAndConsume(61, "table field") then
+			if H.expectAndConsume(61, "table field") then
 				if cstItems then
 					equalsPos = vector.create(H.prev_start_line, H.prev_start_col)
 				end
@@ -3567,7 +3565,7 @@ if H.expectAndConsume(61, "table field") then
 					key = key,
 					value = value,
 				}
-)
+			)
 
 			if cstItems then
 				local separator = H.tableSeparator()
@@ -3579,7 +3577,7 @@ if H.expectAndConsume(61, "table field") then
 						separator = separator,
 						separatorPosition = H.cstSeparatorPosition(separator),
 					}
-)
+				)
 			end
 		else
 			local expr = H.ParserFunctions.parseExpr()
@@ -3589,7 +3587,7 @@ if H.expectAndConsume(61, "table field") then
 					kind = "List",
 					value = expr,
 				}
-)
+			)
 
 			if cstItems then
 				local separator = H.tableSeparator()
@@ -3600,7 +3598,7 @@ if H.expectAndConsume(61, "table field") then
 						separator = separator,
 						separatorPosition = H.cstSeparatorPosition(separator),
 					}
-)
+				)
 			end
 		end
 
@@ -3630,12 +3628,12 @@ if H.expectAndConsume(61, "table field") then
 		items = items,
 	}
 
-if cstItems then
+	if cstItems then
 		node.cstNode = {
 			kind = "CstExprTable",
 			items = cstItems,
 		}
-end
+	end
 
 	return node
 end
@@ -3657,7 +3655,7 @@ H.extractStringDetails = function ()
 end
 
 H.parseCharArrayImpl = function ()
-local t = H.token_type
+	local t = H.token_type
 	local data = H.token_string or ""
 
 	if t == 279 or t == 269 then
@@ -3667,7 +3665,7 @@ local t = H.token_type
 			return nil
 		end
 		data = fixed
-else
+	else
 		data = H.fixupMultilineString(data)
 	end
 
@@ -3676,7 +3674,7 @@ else
 end
 
 H.parseStringImpl = function ()
-local location = H.snapshot()
+	local location = H.snapshot()
 	local quoteStyle = H.QuoteStyle.QuotedSimple
 
 	if H.token_type == 279 then
@@ -3697,7 +3695,7 @@ local location = H.snapshot()
 		fullStyle, blockDepth = H.extractStringDetails()
 	end
 
-	local originalString= nil
+	local originalString  = nil
 	if H.storeCstData then
 		originalString = H.token_string
 	end
@@ -3712,7 +3710,7 @@ local location = H.snapshot()
 			quoteStyle = quoteStyle,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			node.cstNode = {
 				kind = "CstExprConstantString",
 				sourceString = originalString,
@@ -3722,7 +3720,7 @@ if H.storeCstData then
 		end
 
 		return node
-else
+	else
 		return H.reportExprError(location, {}, "String literal contains malformed escape sequence")
 	end
 end
@@ -3730,13 +3728,13 @@ end
 H.parseCallListImpl = function (
 	commaPositions
 )
-if H.token_type == 40 then
+	if H.token_type == 40 then
 		local argStart = vector.create(H.token_end_line, H.token_end_col)
 		local paren_type, paren_line, paren_col = H.token_type, H.token_start_line, H.token_start_col
 
 		H.nextLexeme()
 
-		local args= {}
+		local args    = {}
 
 		if H.token_type ~= 41 then
 			H.parseExprListImpl(args, commaPositions)
@@ -3744,7 +3742,7 @@ if H.token_type == 40 then
 
 		local endStartLine, endStartColumn = H.token_start_line, H.token_start_col
 		local endLine, endColumn = H.token_end_line, H.token_end_col
-		local closeParenPosition= nil
+		local closeParenPosition  = nil
 		if H.expectMatchAndConsume(41, paren_type, paren_line, paren_col) then
 			if commaPositions then
 				closeParenPosition = vector.create(endStartLine, endStartColumn)
@@ -3765,7 +3763,7 @@ if H.token_type == 40 then
 		local argStart = vector.create(H.token_end_line, H.token_end_col)
 		local expr = H.parseTableConstructorImpl()
 
-		return { expr } ,
+		return { expr }    ,
 			{
 				begin = argStart,
 				end_ = vector.create(H.prev_end_line, H.prev_end_col),
@@ -3775,26 +3773,26 @@ if H.token_type == 40 then
 	else
 		local argLoc = H.snapshot()
 		local expr = H.parseStringImpl()
-		return { expr } , argLoc, expr.location, nil
+		return { expr }    , argLoc, expr.location, nil
 	end
 end
 
 -- attribute ::= '@' NAME
-H.parseAttribute = function (attributes)
-if H.token_type == 284 then
+H.parseAttribute = function (attributes )
+	if H.token_type == 284 then
 		local loc = H.snapshot()
 		local name = H.token_string or ""
-		local type_ = H.validateAttribute(loc, name, attributes, H.EmptyArray )
+		local type_ = H.validateAttribute(loc, name, attributes, H.EmptyArray    )
 		H.nextLexeme()
 		local attr = {
 			kind = "Attr",
 			location = loc,
 			type = type_ or "Unknown",
-			args = H.EmptyArray ,
+			args = H.EmptyArray    ,
 			name = name,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			attr.cstNode = {
 				kind = "CstAttr",
 				hasAt = true,
@@ -3811,7 +3809,7 @@ if H.storeCstData then
 			begin = vector.create(open_start_line, open_start_col),
 			end_ = vector.create(open_start_line, open_start_col),
 		}
-		local commaPositions= H.storeCstData and{} or nil
+		local commaPositions    = (H.storeCstData and {{}} or {nil})[1]
 
 		H.nextLexeme()
 		if H.token_type ~= 93 then
@@ -3823,12 +3821,12 @@ if H.storeCstData then
 					begin = vector.create(nameStartLine, nameStartColumn),
 					end_ = vector.create(nameEndLine, nameEndColumn),
 				}
-				local args= {}
+				local args    = {}
 				local argsLocation = nameLoc
 				local hasArgs = false
 				local openParenLine, openParenColumn = 0, 0
 				local closeParenLine, closeParenColumn = 0, 0
-				local argsCommaPositions= H.storeCstData and{} or nil
+				local argsCommaPositions    = (H.storeCstData and {{}} or {nil})[1]
 
 				if H.token_type == 278 or H.token_type == 279 or H.token_type == 123 or H.token_type == 40 then
 					local argOpenType = H.token_type
@@ -3869,18 +3867,16 @@ if H.storeCstData then
 					name = attrName,
 				}
 
-if H.storeCstData then
-					attr.cstNode = hasArgs
-and{
+				if H.storeCstData then
+					attr.cstNode = (hasArgs and {{
 							kind = "CstParametrizedAttr",
 							openParenPosition = vector.create(openParenLine, openParenColumn),
 							closeParenPosition = vector.create(closeParenLine, closeParenColumn),
-							argsCommaPositions = argsCommaPositions ,
-						}
-or{
+							argsCommaPositions = argsCommaPositions    ,
+						}} or {{
 							kind = "CstAttr",
 							hasAt = false,
-						}
+						}})[1]
 				end
 
 				table.insert(attributes, attr)
@@ -3906,11 +3902,11 @@ or{
 				kind = "Attr",
 				location = errorLocation,
 				type = "Unknown",
-				args = H.EmptyArray ,
+				args = H.EmptyArray    ,
 				name = "%error-id%",
 			}
 
-if H.storeCstData then
+			if H.storeCstData then
 				attr.cstNode = {
 					kind = "CstAttr",
 					hasAt = false,
@@ -3920,18 +3916,16 @@ if H.storeCstData then
 			table.insert(attributes, attr)
 		end
 
-		local closeBracketLine = (H.token_type == 93 and{H.token_start_line }or{0
-})[1]		local closeBracketColumn = (H.token_type == 93 and{H.token_start_col }or{0
-})[1]		H.expectMatchAndConsume(93, open_type, open_start_line, open_start_col)
+		local closeBracketLine = (H.token_type == 93 and {H.token_start_line} or {0})[1]
+		local closeBracketColumn = (H.token_type == 93 and {H.token_start_col} or {0})[1]
+		H.expectMatchAndConsume(93, open_type, open_start_line, open_start_col)
 
-		local cstList= H.storeCstData
-and{
+		local cstList  = (H.storeCstData and {{
 				kind = "CstAttrList",
 				atBracketPosition = openLocation.begin,
 				closeBracketPosition = vector.create(closeBracketLine, closeBracketColumn),
-				commaPositions = commaPositions ,
-			}
-or nil
+				commaPositions = commaPositions    ,
+			}} or {nil})[1]
 
 		return openLocation, cstList
 	end
@@ -3939,9 +3933,9 @@ end
 
 -- attributes ::= {attribute}
 H.parseAttributes = function ()
-local attributes= {}
-	local startLocation= nil
-	local cstAttrLists= H.storeCstData and{} or nil
+	local attributes  = {}
+	local startLocation  = nil
+	local cstAttrLists    = (H.storeCstData and {{}} or {nil})[1]
 
 	while H.token_type == 284 or H.token_type == 285 do
 		local attributeStart, cstAttrList = H.parseAttribute(attributes)
@@ -3956,8 +3950,8 @@ local attributes= {}
 	return attributes, startLocation, cstAttrLists
 end
 
-H.isEnoughValues = function (values, expected)
-if #values > 0 then
+H.isEnoughValues = function (values   , expected )
+	if #values > 0 then
 		local last = values[#values]
 		if last.kind == "ExprCall" or last.kind == "ExprVarargs" then
 			return true
@@ -3968,13 +3962,13 @@ if #values > 0 then
 end
 
 H.parseLocalImpl = function (
-	start,
-	keywordPosition,
-	attributes,
-	cstAttrLists,
+	start ,
+	keywordPosition ,
+	attributes ,
+	cstAttrLists   ,
 	isConst
 )
-if not isConst then
+	if not isConst then
 		H.nextLexeme() -- local
 	end
 
@@ -3998,7 +3992,7 @@ if not isConst then
 			end_ = vector.create(nameEndLine, nameEndColumn),
 		}
 
-		H.matchRecovery[296]=H.matchRecovery[296]+ 1
+		H.matchRecovery[296] = H.matchRecovery[296] + 1
 
 		local body, var = H.parseFunctionBodyImpl(
 			false,
@@ -4010,12 +4004,12 @@ if not isConst then
 			name,
 			name,
 			nameLocation,
-			attributes or (H.EmptyArray ),
+			attributes or (H.EmptyArray  ),
 			nil,
 			isConst
 		)
 
-		H.matchRecovery[296]=H.matchRecovery[296]- 1
+		H.matchRecovery[296] = H.matchRecovery[296] - 1
 
 		local node = {
 			kind = "StatLocalFunction",
@@ -4023,10 +4017,10 @@ if not isConst then
 			name = var,
 			func = body,
 			isConst = isConst,
-			constKeywordBegin = (isConst and H.LuauStoreConstKeywordBegin and{keywordPosition }or{nil})[1],
+			constKeywordBegin = (isConst and H.LuauStoreConstKeywordBegin and {keywordPosition} or {nil})[1],
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			node.cstNode = {
 				kind = "CstStatLocalFunction",
 				attrLists = cstAttrLists or {},
@@ -4047,18 +4041,18 @@ if H.storeCstData then
 			)
 		end
 
-		H.matchRecovery[61]=H.matchRecovery[61]+ 1
+		H.matchRecovery[61] = H.matchRecovery[61] + 1
 
-		local names= {}
-		local varsCommaPositions= H.storeCstData and{} or nil
+		local names    = {}
+		local varsCommaPositions    = (H.storeCstData and {{}} or {nil})[1]
 		H.parseBindingList(names, false, varsCommaPositions, nil, nil, isConst)
 
-		H.matchRecovery[61]=H.matchRecovery[61]- 1
+		H.matchRecovery[61] = H.matchRecovery[61] - 1
 
-		local vars= {}
-		local values= {}
-		local valuesCommaPositions= H.storeCstData and{} or nil
-		local equalsSignLocation= nil
+		local vars    = {}
+		local values    = {}
+		local valuesCommaPositions    = (H.storeCstData and {{}} or {nil})[1]
+		local equalsSignLocation  = nil
 
 		if H.token_type == 61 then
 			equalsSignLocation = H.snapshot()
@@ -4091,7 +4085,7 @@ if H.storeCstData then
 			isExported = false,
 		}
 
-if varsCommaPositions and valuesCommaPositions then
+		if varsCommaPositions and valuesCommaPositions then
 			node.cstNode = {
 				kind = "CstStatLocal",
 				varsAnnotationColonPositions = H.extractAnnotationColonPositions(names),
@@ -4104,8 +4098,8 @@ if varsCommaPositions and valuesCommaPositions then
 	end
 end
 
-H.checkDuplicateExport = function (name, location)
-if H.declaredExportBindings[name] then
+H.checkDuplicateExport = function (name , location )
+	if H.declaredExportBindings[name] then
 		return false
 	end
 
@@ -4116,8 +4110,8 @@ if H.declaredExportBindings[name] then
 	return true
 end
 
-H.exportLocalStat = function (stat, keywordLocation)
-if stat.kind == "StatLocal" then
+H.exportLocalStat = function (stat , keywordLocation )
+	if stat.kind == "StatLocal" then
 		stat.isExported = true
 
 		for _, local_ in ipairs(stat.vars) do
@@ -4134,32 +4128,32 @@ if stat.kind == "StatLocal" then
 	return stat
 end
 
-H.parseClassStatImpl = function (start, exported)
-local name = H.parseNameOptImpl("type name")
+H.parseClassStatImpl = function (start , exported )
+	local name = H.parseNameOptImpl("type name")
 
 	if not name then
 		name = {
 			name = { value = "%error-id%" },
 			location = H.snapshot(),
 		}
-end
+	end
 	local className = name
 
-local savedLocals = #H.localStack
+	local savedLocals = #H.localStack
 	local nameLocal = H.pushLocal({
 		name = className.name,
 		location = className.location,
 		annotation = nil,
 		colonPosition = nil,
 		isConst = true,
-	} )
+	}  )
 
 	local members = {}
-local memberNames= {}
+	local memberNames     = {}
 
-	while H.token_type ~= 296 and H.token_type ~= 0 do
-local __DARKLUA_CONTINUE_63=false repeat		local qualifierLocation = nil
-if H.token_type == 281 and H.token_string == "public" then
+	while H.token_type ~= 296 and H.token_type ~= 0 do local __hercules_loop_62 = false; repeat
+		local qualifierLocation = nil
+		if H.token_type == 281 and H.token_string == "public" then
 			qualifierLocation = H.snapshot()
 			H.nextLexeme()
 		end
@@ -4167,13 +4161,13 @@ if H.token_type == 281 and H.token_string == "public" then
 		if qualifierLocation and H.token_type ~= 299 then
 			local propName = H.parseNameOptImpl("class property name")
 			if not propName then
-__DARKLUA_CONTINUE_63=true				break
+				break
 			end
 
 			local propType = nil
-local typeColonLocation = nil
+			local typeColonLocation = nil
 
-if H.token_type == 58 then
+			if H.token_type == 58 then
 				typeColonLocation = H.snapshot()
 				H.nextLexeme()
 				propType = H.parseTypeImpl()
@@ -4197,7 +4191,7 @@ if H.token_type == 58 then
 						typeColonLocation = typeColonLocation,
 						type = propType,
 					}
-)
+				)
 			end
 		elseif H.token_type == 299 then
 			local matchFunctionType = H.token_type
@@ -4213,7 +4207,7 @@ if H.token_type == 58 then
 				end_ = vector.create(nameEndLine, nameEndColumn),
 			}
 
-			H.matchRecovery[296]=H.matchRecovery[296]+ 1
+			H.matchRecovery[296] = H.matchRecovery[296] + 1
 			local body = H.parseFunctionBodyImpl(
 				false,
 				matchFunctionType,
@@ -4224,16 +4218,14 @@ if H.token_type == 58 then
 				methodName,
 				nil,
 				nil,
-				H.EmptyArray ,
+				H.EmptyArray  ,
 				nil,
 				false
 			)
-			H.matchRecovery[296]=H.matchRecovery[296]- 1
+			H.matchRecovery[296] = H.matchRecovery[296] - 1
 
-			local selfAnnotation = (#body.args > 0 and body.args[1].name == "self"
-and{body.args[1].annotation
-}or{nil
-})[1]			if selfAnnotation then
+			local selfAnnotation = (#body.args > 0 and body.args[1].name == "self" and {body.args[1].annotation} or {nil})[1]
+			if selfAnnotation then
 				H.report(selfAnnotation.location, "The 'self' parameter cannot have a type annotation")
 			end
 
@@ -4266,13 +4258,13 @@ and{body.args[1].annotation
 						nameLocation = methodNameLocation,
 						func = body,
 					}
-)
+				)
 			end
 		else
 			H.report(H.snapshot(), "Only class properties and functions can be declared within a class")
 			H.nextLexeme()
 		end
-__DARKLUA_CONTINUE_63=true until true if not __DARKLUA_CONTINUE_63 then break end	end
+	until true; if __hercules_loop_62 then break end end
 
 	local endLine, endColumn = H.token_end_line, H.token_end_col
 	H.expectAndConsume(296, "class")
@@ -4288,7 +4280,7 @@ __DARKLUA_CONTINUE_63=true until true if not __DARKLUA_CONTINUE_63 then break en
 		exported = exported,
 	}
 
-if H.recursionCounter > 1 then
+	if H.recursionCounter > 1 then
 		H.report(nameLocal.location, "Cannot declare class '%s' inside another statement or expression", nameLocal.name)
 	end
 
@@ -4311,12 +4303,12 @@ if H.recursionCounter > 1 then
 end
 
 H.parseExportValueImpl = function (
-	start,
-	keywordPosition,
-	attributes,
+	start ,
+	keywordPosition ,
+	attributes ,
 	cstAttrLists
 )
-if #H.functionStack ~= 1 or H.recursionCounter ~= 1 then
+	if #H.functionStack ~= 1 or H.recursionCounter ~= 1 then
 		H.report(start, "'export' may only be applied to top-level statements")
 	end
 
@@ -4384,7 +4376,7 @@ end
 
 -- prefixexp -> NAME | '(' expr ')'
 H.parsePrefixExprImpl = function ()
-if H.token_type == 40 then
+	if H.token_type == 40 then
 		local start = vector.create(H.token_start_line, H.token_start_col)
 		local Paren_type = H.token_type
 		local Paren_line = H.token_start_line
@@ -4420,7 +4412,7 @@ if H.token_type == 40 then
 			expr = expr,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			node.cstNode = {
 				kind = "CstExprGroup",
 				closePosition = vector.create(closeLine, closeColumn),
@@ -4433,8 +4425,8 @@ if H.storeCstData then
 	end
 end
 
-H.parseIndexNameScalars = function (context, prev)
-if H.token_type == 281 then
+H.parseIndexNameScalars = function (context , prev )
+	if H.token_type == 281 then
 		return H.parseNameScalars(context)
 	end
 
@@ -4452,13 +4444,13 @@ if H.token_type == 281 then
 end
 
 H.parseTypeParamsImpl = function (
-	openingPosRef,
-	commaPosRef,
+	openingPosRef   ,
+	commaPosRef   ,
 	closingPosRef
 )
-local params = {}
+	local params = {}
 
-if H.token_type == 60 then
+	if H.token_type == 60 then
 		local beginType = H.token_type
 		local beginLine, beginColumn = H.token_start_line, H.token_start_col
 		if openingPosRef then
@@ -4473,8 +4465,8 @@ if H.token_type == 60 then
 				table.insert(params, { typePack = pack, type = nil })
 			elseif H.token_type == 40 then
 				local beginParenLine, beginParenColumn = H.token_start_line, H.token_start_col
-				local type_= nil
-				local typePack= nil
+				local type_  = nil
+				local typePack  = nil
 				local t = H.token_type
 
 				if t ~= 124 and t ~= 38 then
@@ -4511,7 +4503,7 @@ if H.token_type == 60 then
 							type = parenTy,
 						}
 
-if H.storeCstData then
+						if H.storeCstData then
 							local closePosition = parenTy.location.end_
 							if typePack.cstNode and typePack.cstNode.closeParenthesesPosition then
 								closePosition = typePack.cstNode.closeParenthesesPosition
@@ -4563,24 +4555,22 @@ end
 -- // Explicit Type Instantiation
 
 H.parseTypeInstantiationExpr = function ()
-local begin_type, begin_line, begin_col = H.token_type, H.token_start_line, H.token_start_col
-	local leftArrow1 = (H.storeCstData and{(vector.create(H.token_start_line, H.token_start_col) )}or{nil
-})[1]	H.nextLexeme()
+	local begin_type, begin_line, begin_col = H.token_type, H.token_start_line, H.token_start_col
+	local leftArrow1 = (H.storeCstData and {vector.create(H.token_start_line, H.token_start_col)} or {nil})[1]
+	H.nextLexeme()
 
-	local leftArrow2Ref= H.storeCstData and{} or nil
-	local commaPositions= H.storeCstData and{} or nil
-	local rightArrow1Ref= H.storeCstData and{} or nil
+	local leftArrow2Ref    = (H.storeCstData and {{}} or {nil})[1]
+	local commaPositions    = (H.storeCstData and {{}} or {nil})[1]
+	local rightArrow1Ref    = (H.storeCstData and {{}} or {nil})[1]
 
 	local typesOrPacks = H.parseTypeParamsImpl(leftArrow2Ref, commaPositions, rightArrow1Ref)
 
 	local endStartLine, endStartColumn = H.token_start_line, H.token_start_col
 	local endPosition = vector.create(H.token_end_line, H.token_end_col)
-	local rightArrow2 = (H.storeCstData
-and{(H.token_type == 62 and{(vector.create(endStartLine, endStartColumn) )}or{(vector.create(0, 0)
-)})[1]}or{nil
-})[1]	H.expectMatchAndConsume(62, begin_type, begin_line, begin_col)
+	local rightArrow2 = (H.storeCstData and {(H.token_type == 62 and {vector.create(endStartLine, endStartColumn)} or {vector.create(0, 0)})[1]} or {nil})[1]
+	H.expectMatchAndConsume(62, begin_type, begin_line, begin_col)
 
-	local cstData= nil
+	local cstData  = nil
 	if leftArrow1 and leftArrow2Ref and commaPositions and rightArrow1Ref and rightArrow2 then
 		cstData = {
 			kind = "CstTypeInstantiation",
@@ -4593,7 +4583,7 @@ and{(H.token_type == 62 and{(vector.create(endStartLine, endStartColumn) )}or{(v
 	end
 
 	if cstData then
-		return typesOrPacks, cstData , endPosition
+		return typesOrPacks, cstData  , endPosition
 	end
 
 	return typesOrPacks, nil, endPosition
@@ -4606,9 +4596,9 @@ H.reportAmbiguousCallError = function ()
 	)
 end
 
-H.reportFunctionArgsErrorImpl = function (func, selfCall)
-if selfCall and H.token_start_line ~= func.location.end_.x then
-		return H.reportExprError(func.location , { func }, "Expected function call arguments after '('")
+H.reportFunctionArgsErrorImpl = function (func , selfCall )
+	if selfCall and H.token_start_line ~= func.location.end_.x then
+		return H.reportExprError(func.location  , { func }, "Expected function call arguments after '('")
 	else
 		return H.reportExprError(
 			{
@@ -4623,8 +4613,8 @@ if selfCall and H.token_start_line ~= func.location.end_.x then
 end
 
 -- args ::=  `(' [explist] `)' | tableconstructor | String
-H.parseFunctionArgsImpl = function (func, selfCall)
-if H.token_type == 40 then
+H.parseFunctionArgsImpl = function (func , selfCall )
+	if H.token_type == 40 then
 		local argStart = vector.create(H.token_end_line, H.token_end_col)
 		if func.location.end_.x ~= H.token_start_line then
 			H.reportAmbiguousCallError()
@@ -4634,15 +4624,15 @@ if H.token_type == 40 then
 		H.nextLexeme()
 
 		local args = H.EmptyArray
-local commaPositions= H.storeCstData and{} or nil
+		local commaPositions    = (H.storeCstData and {{}} or {nil})[1]
 		if H.token_type ~= 41 then
 			args = {}
 			H.parseExprListImpl(args, commaPositions)
 		end
 
 		local endLine, endColumn = H.token_end_line, H.token_end_col
-		local closeParen= (H.storeCstData and{(vector.create(0, 0) )}or{nil
-})[1]		if H.expectMatchAndConsume(41, paren_type, paren_line, paren_col) then
+		local closeParen  = (H.storeCstData and {vector.create(0, 0)} or {nil})[1]
+		if H.expectMatchAndConsume(41, paren_type, paren_line, paren_col) then
 			if closeParen then
 				closeParen = vector.create(H.prev_start_line, H.prev_start_col)
 			end
@@ -4655,11 +4645,11 @@ local commaPositions= H.storeCstData and{} or nil
 			func = func,
 			args = args,
 			self = selfCall,
-			typeArguments = H.EmptyArray ,
+			typeArguments = H.EmptyArray    ,
 			argLocation = { begin = argStart, end_ = endPosition },
 		}
 
-if commaPositions and closeParen then
+		if commaPositions and closeParen then
 			result.cstNode = {
 				kind = "CstExprCall",
 				openParens = vector.create(paren_line, paren_col),
@@ -4684,14 +4674,14 @@ if commaPositions and closeParen then
 			func = func,
 			args = { expr },
 			self = selfCall,
-			typeArguments = H.EmptyArray ,
+			typeArguments = H.EmptyArray    ,
 			argLocation = {
 				begin = argStart,
 				end_ = argEnd,
 			},
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			result.cstNode = {
 				kind = "CstExprCall",
 				commaPositions = {},
@@ -4713,11 +4703,11 @@ if H.storeCstData then
 			func = func,
 			args = { expr },
 			self = selfCall,
-			typeArguments = H.EmptyArray ,
+			typeArguments = H.EmptyArray    ,
 			argLocation = argLocation,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			result.cstNode = {
 				kind = "CstExprCall",
 				commaPositions = {},
@@ -4732,10 +4722,10 @@ if H.storeCstData then
 end
 
 H.parseExplicitTypeInstantiationExpr = function (
-	start,
+	start ,
 	basedOnExpr
 )
-local typesOrPacks, cstInstantiation, endPosition = H.parseTypeInstantiationExpr()
+	local typesOrPacks, cstInstantiation, endPosition = H.parseTypeInstantiationExpr()
 
 	local expr = {
 		kind = "ExprInstantiate",
@@ -4744,7 +4734,7 @@ local typesOrPacks, cstInstantiation, endPosition = H.parseTypeInstantiationExpr
 		typeArguments = typesOrPacks,
 	}
 
-if cstInstantiation then
+	if cstInstantiation then
 		expr.cstNode = {
 			kind = "CstExprExplicitTypeInstantiation",
 			instantiation = cstInstantiation,
@@ -4755,8 +4745,8 @@ if cstInstantiation then
 end
 
 -- primaryexp -> prefixexp { `.' NAME | `[' exp `]' | `:' NAME funcargs | funcargs }
-H.parsePrimaryExprImpl = function (asStatement)
-local expr= H.parsePrefixExprImpl()
+H.parsePrimaryExprImpl = function (asStatement )
+	local expr  = H.parsePrefixExprImpl()
 
 	local oldRecursion = H.recursionCounter
 
@@ -4781,7 +4771,7 @@ local expr= H.parsePrefixExprImpl()
 				opPosition = opPosition,
 				op = 46,
 			}
-elseif H.token_type == 91 then
+		elseif H.token_type == 91 then
 			local bracket_type, bracket_line, bracket_col = H.token_type, H.token_start_line, H.token_start_col
 			H.nextLexeme()
 
@@ -4800,7 +4790,7 @@ elseif H.token_type == 91 then
 				index = index,
 			}
 
-if H.storeCstData then
+			if H.storeCstData then
 				expr.cstNode = {
 					kind = "CstExprIndexExpr",
 					openBracketPosition = vector.create(bracket_line, bracket_col),
@@ -4828,8 +4818,8 @@ if H.storeCstData then
 				op = 58,
 			}
 
-local typeArgs= {}
-			local cstInstantiation= nil
+			local typeArgs    = {}
+			local cstInstantiation  = nil
 
 			if H.token_type == 60 and H.next_type == 60 then
 				typeArgs, cstInstantiation = H.parseTypeInstantiationExpr()
@@ -4842,8 +4832,8 @@ local typeArgs= {}
 				callExpr.typeArguments = typeArgs
 			end
 
-			if H.storeCstData and cstInstantiation and (callExpr ).cstNode then
-				(callExpr.cstNode ).explicitTypes = cstInstantiation
+			if H.storeCstData and cstInstantiation and (callExpr  ).cstNode then
+				(callExpr.cstNode  ).explicitTypes = cstInstantiation
 			end
 		elseif H.token_type == 40 then
 			-- This error is handled inside 'parseFunctionArgs' as well, but for better error recovery we need to break out the current loop here
@@ -4868,17 +4858,17 @@ local typeArgs= {}
 	return expr
 end
 
-H.emptyReturnTypePack = function (location)
-return {
+H.emptyReturnTypePack = function (location )
+	return {
 		kind = "TypePackExplicit",
 		location = location,
-		types = H.EmptyArray ,
+		types = H.EmptyArray    ,
 		tailType = nil,
 	}
 end
 
-H.parseDeclaredExternTypeMethodImpl = function (attributes)
-local startLine, startColumn = H.token_start_line, H.token_start_col
+H.parseDeclaredExternTypeMethodImpl = function (attributes )
+	local startLine, startColumn = H.token_start_line, H.token_start_col
 	local startEndLine, startEndColumn = H.token_end_line, H.token_end_col
 	H.nextLexeme()
 
@@ -4894,10 +4884,10 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 	H.expectAndConsume(40, "function parameter list start")
 
 	local args = {}
-local vararg = false
+	local vararg = false
 	local varargAnnotation = nil
 
-if H.token_type ~= 41 then
+	if H.token_type ~= 41 then
 		vararg, _, varargAnnotation = H.parseBindingList(args, true)
 	end
 
@@ -4923,12 +4913,12 @@ if H.token_type ~= 41 then
 			location = methodLocation,
 			access = "ReadWrite",
 		}
-end
+	end
 
 	local params = {}
-local paramNames = {}
+	local paramNames = {}
 
-for i = 2, #args do
+	for i = 2, #args do
 		local arg = args[i]
 		table.insert(paramNames, { name = arg.name.value, location = arg.location })
 
@@ -4953,8 +4943,8 @@ for i = 2, #args do
 		kind = "TypeFunction",
 		location = methodLocation,
 		attributes = attributes,
-		generics = H.EmptyArray ,
-		genericPacks = H.EmptyArray ,
+		generics = H.EmptyArray    ,
+		genericPacks = H.EmptyArray    ,
 		argTypes = {
 			types = params,
 			tailType = varargAnnotation,
@@ -4963,7 +4953,7 @@ for i = 2, #args do
 		returnTypes = retTypes,
 	}
 
-return {
+	return {
 		kind = "DeclaredExternTypeProperty",
 		name = { value = fnName },
 		nameLocation = fnNameLocation,
@@ -4976,13 +4966,13 @@ end
 
 -- TableIndexer ::= `[' Type `]' `:' Type
 H.parseTableIndexerImpl = function (
-	access,
-	accessLoc,
-	beginType,
-	beginLine,
+	access ,
+	accessLoc ,
+	beginType ,
+	beginLine ,
 	beginColumn
 )
-local index = H.parseTypeImpl(false)
+	local index = H.parseTypeImpl(false)
 
 	local indexerCloseLine, indexerCloseColumn = 0, 0
 	if H.expectMatchAndConsume(93, beginType, beginLine, beginColumn) then
@@ -5009,11 +4999,11 @@ local index = H.parseTypeImpl(false)
 		accessLocation = accessLoc,
 	}
 
-return node, indexerCloseLine, indexerCloseColumn, colonLine, colonColumn
+	return node, indexerCloseLine, indexerCloseColumn, colonLine, colonColumn
 end
 
-H.parseDeclarationImpl = function (start, attributes)
-if #attributes ~= 0 and H.token_type ~= 299 then
+H.parseDeclarationImpl = function (start , attributes )
+	if #attributes ~= 0 and H.token_type ~= 299 then
 		return H.reportStatError(
 			H.snapshot(),
 			{},
@@ -5040,11 +5030,11 @@ if #attributes ~= 0 and H.token_type ~= 299 then
 		H.expectAndConsume(40, "global function declaration")
 
 		local args = {}
-local vararg = false
+		local vararg = false
 		local varargLocation = nil
-local varargAnnotation = nil
+		local varargAnnotation = nil
 
-if H.token_type ~= 41 then
+		if H.token_type ~= 41 then
 			vararg, varargLocation, varargAnnotation = H.parseBindingList(args, true)
 		end
 
@@ -5061,8 +5051,8 @@ if H.token_type ~= 41 then
 		end
 
 		local params = {}
-local paramNames = {}
-local declLocation = {
+		local paramNames = {}
+		local declLocation = {
 			begin = start.begin,
 			end_ = vector.create(endLine, endColumn),
 		}
@@ -5097,19 +5087,17 @@ local declLocation = {
 			varargLocation = varargLocation,
 			retTypes = retTypes,
 		}
-elseif
+	elseif
 		H.token_type == 281
 		and (
-(H.LuauDisallowExternClassInTypeDefinitions
-and{(H.token_string == "extern"
-)}or{(
+			(H.LuauDisallowExternClassInTypeDefinitions and {H.token_string == "extern"} or {(
 					H.token_string == "extern"
 					or (
 						H.token_string == "class"
-						and ((H.LuauAllowGlobalDeclarationToBeCalledClass and{(H.next_type ~= 58 )}or{true})[1])
+						and ((H.LuauAllowGlobalDeclarationToBeCalledClass and {H.next_type ~= 58} or {true})[1])
 					)
-				)
-})[1]		)
+				)})[1]
+		)
 	then
 		local foundExtern = false
 
@@ -5138,7 +5126,7 @@ and{(H.token_string == "extern"
 		typeName = typeName or "%error-id%"
 		local superName = nil
 
-if H.token_type == 281 and H.token_string == "extends" then
+		if H.token_type == 281 and H.token_string == "extends" then
 			H.nextLexeme()
 			superName = H.parseNameScalars("supertype name")
 			superName = superName or "%error-id%"
@@ -5157,12 +5145,12 @@ if H.token_type == 281 and H.token_string == "extends" then
 		end
 
 		local props = {}
-local indexer = nil
+		local indexer = nil
 
-while H.token_type ~= 296 and H.token_type ~= 0 do
+		while H.token_type ~= 296 and H.token_type ~= 0 do
 			local methodAttributes = {}
 
-if H.token_type == 284 or H.token_type == 285 then
+			if H.token_type == 284 or H.token_type == 285 then
 				methodAttributes = H.parseAttributes()
 
 				if H.token_type ~= 299 then
@@ -5209,7 +5197,7 @@ if H.token_type == 284 or H.token_type == 285 then
 								location = { begin = beginLocation.begin, end_ = propType.location.end_ },
 								access = "ReadWrite",
 							}
-)
+						)
 					else
 						H.report(beginLocation, "String literal contains malformed escape sequence or \\0")
 					end
@@ -5220,10 +5208,10 @@ if H.token_type == 284 or H.token_type == 285 then
 					indexer = H.parseTableIndexerImpl("ReadWrite", nil, beginType, beginLine, beginColumn)
 				end
 			else
-				local access= "ReadWrite"
+				local access  = "ReadWrite"
 				local accessLocation = nil
 
-if H.token_type == 281 and H.next_type ~= 58 then
+				if H.token_type == 281 and H.next_type ~= 58 then
 					if H.token_string == "read" then
 						access = "Read"
 						accessLocation = H.snapshot()
@@ -5262,7 +5250,7 @@ if H.token_type == 281 and H.next_type ~= 58 then
 						location = { begin = propStart.begin, end_ = propType.location.end_ },
 						access = access,
 					}
-)
+				)
 
 				if accessLocation then
 					props[#props].location.begin = accessLocation.begin
@@ -5288,7 +5276,7 @@ if H.token_type == 281 and H.next_type ~= 58 then
 			props = props,
 			indexer = indexer,
 		}
-end
+	end
 
 	local globalName = H.parseNameOptImpl("global variable name")
 	if globalName then
@@ -5302,7 +5290,7 @@ end
 			nameLocation = globalName.location,
 			type = type_,
 		}
-end
+	end
 
 	return H.reportStatError(start, {}, {}, "declare must be followed by an identifier, 'function', or 'extern type'")
 end
@@ -5312,7 +5300,7 @@ end
 -- attributes `declare function' Name`(' [parlist] `)' [`:` Type]
 -- declare Name '{' Name ':' attributes `(' [parlist] `)' [`:` Type] '}'
 H.parseAttributeStatImpl = function ()
-local attributes, attributeStartLocation, cstAttrLists = H.parseAttributes()
+	local attributes, attributeStartLocation, cstAttrLists = H.parseAttributes()
 	local type_ = H.token_type
 
 	if type_ == 299 then
@@ -5361,7 +5349,7 @@ end
 
 -- return [explist]
 H.parseReturnImpl = function ()
-local startLine, startColumn = H.token_start_line, H.token_start_col
+	local startLine, startColumn = H.token_start_line, H.token_start_col
 	local startEndLine, startEndColumn = H.token_end_line, H.token_end_col
 	H.nextLexeme()
 
@@ -5374,14 +5362,14 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 		H.hasModuleReturn = true
 	end
 
-	local list= {}
-	local commaPositions= H.storeCstData and{} or nil
+	local list    = {}
+	local commaPositions    = (H.storeCstData and {{}} or {nil})[1]
 
 	if not H.BlockFollow[H.token_type] and H.token_type ~= 59 then
 		H.parseExprListImpl(list, commaPositions)
 	end
 
-	local end_= vector.create(startEndLine, startEndColumn)
+	local end_  = vector.create(startEndLine, startEndColumn)
 	if #list > 0 then
 		end_ = list[#list].location.end_
 	end
@@ -5395,7 +5383,7 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 		list = list,
 	}
 
-if commaPositions then
+	if commaPositions then
 		node.cstNode = {
 			kind = "CstStatReturn",
 			commaPositions = commaPositions,
@@ -5407,12 +5395,12 @@ end
 
 -- type function Name `(' arglist `)' `=' funcbody `end'
 H.parseTypeFunctionImpl = function (
-	start,
-	exported,
-	typeKeywordLine,
+	start ,
+	exported ,
+	typeKeywordLine ,
 	typeKeywordColumn
 )
-local matchFunctionType = H.token_type
+	local matchFunctionType = H.token_type
 	local matchFunctionLine, matchFunctionColumn = H.token_start_line, H.token_start_col
 	local matchFunctionEndLine, matchFunctionEndColumn = H.token_end_line, H.token_end_col
 	H.nextLexeme()
@@ -5423,14 +5411,14 @@ local matchFunctionType = H.token_type
 	local fnNameOpt = H.parseNameOptImpl("type function name")
 	local fnName = fnNameOpt
 
-if fnName == nil then
+	if fnName == nil then
 		fnName = {
 			name = { value = "%error-id%" },
 			location = H.snapshot(),
 		}
-end
+	end
 
-	H.matchRecovery[296]=H.matchRecovery[296]+ 1
+	H.matchRecovery[296] = H.matchRecovery[296] + 1
 
 	local oldTypeFunctionDepth = H.typeFunctionDepth
 	H.typeFunctionDepth = #H.functionStack
@@ -5451,7 +5439,7 @@ end
 	)
 
 	H.typeFunctionDepth = oldTypeFunctionDepth
-	H.matchRecovery[296]=H.matchRecovery[296]- 1
+	H.matchRecovery[296] = H.matchRecovery[296] - 1
 
 	local hasErrors = #H.parseErrors > errorsAtStart
 
@@ -5468,7 +5456,7 @@ end
 		hasErrors = hasErrors,
 	}
 
-if H.storeCstData then
+	if H.storeCstData then
 		node.cstNode = {
 			kind = "CstStatTypeFunction",
 			typeKeywordPosition = vector.create(typeKeywordLine, typeKeywordColumn),
@@ -5481,13 +5469,13 @@ end
 
 -- type Name [`<' varlist `>'] `=' Type
 H.parseTypeAliasImpl = function (
-	start,
-	exported,
-	typeKeywordLine,
+	start ,
+	exported ,
+	typeKeywordLine ,
 	typeKeywordColumn
-)	-- parsing a type function
-
-if H.token_type == 299 then
+)
+	-- parsing a type function
+	if H.token_type == 299 then
 		return H.parseTypeFunctionImpl(start, exported, typeKeywordLine, typeKeywordColumn)
 	end
 
@@ -5497,23 +5485,23 @@ if H.token_type == 299 then
 
 	local nameOpt = H.parseNameOptImpl("type name")
 	local name = nameOpt
-	-- Use error name if the name is missing
 
-if not name then
+	-- Use error name if the name is missing
+	if not name then
 		name = {
 			name = { value = "%error-id%" },
 			location = H.snapshot(),
 		}
-end
+	end
 
-	local genericsCommaPos= H.storeCstData and{} or nil
-	local genericsClosePos= H.storeCstData and{ vector.create(0, 0) } or nil
-	local genericsOpenPos= H.storeCstData and{ vector.create(0, 0) } or nil
+	local genericsCommaPos    = (H.storeCstData and {{}} or {nil})[1]
+	local genericsClosePos    = (H.storeCstData and {{ vector.create(0, 0) }} or {nil})[1]
+	local genericsOpenPos    = (H.storeCstData and {{ vector.create(0, 0) }} or {nil})[1]
 
 	local generics, genericPacks = H.parseGenericTypeListImpl(true, genericsOpenPos, genericsCommaPos, genericsClosePos)
 
-	local equalsPosition= (H.storeCstData and{(vector.create(0, 0) )}or{nil
-})[1]	if H.expectAndConsume(61, "type alias") then
+	local equalsPosition  = (H.storeCstData and {vector.create(0, 0)} or {nil})[1]
+	if H.expectAndConsume(61, "type alias") then
 		if equalsPosition then
 			equalsPosition = vector.create(H.prev_start_line, H.prev_start_col)
 		end
@@ -5532,7 +5520,7 @@ end
 		exported = exported,
 	}
 
-if genericsOpenPos and genericsCommaPos and genericsClosePos and equalsPosition then
+	if genericsOpenPos and genericsCommaPos and genericsClosePos and equalsPosition then
 		node.cstNode = {
 			kind = "CstStatTypeAlias",
 			typeKeywordPosition = vector.create(typeKeywordLine, typeKeywordColumn),
@@ -5547,19 +5535,17 @@ if genericsOpenPos and genericsCommaPos and genericsClosePos and equalsPosition 
 end
 
 -- varlist `=' explist
-H.parseAssignmentImpl = function (initial)
-if not H.isExprLValue(initial) then
-		initial = (H.LuauExportValueSyntax
-and{(H.reportLValueError(initial)
-)}or{(H.reportExprError(
+H.parseAssignmentImpl = function (initial )
+	if not H.isExprLValue(initial) then
+		initial = (H.LuauExportValueSyntax and {H.reportLValueError(initial)} or {H.reportExprError(
 				initial.location,
 				{ initial },
 				"Assigned expression must be a variable or a field"
-			)
-)})[1]	end
+			)})[1]
+	end
 
-	local vars= { initial }
-	local varsCommaPositions= H.storeCstData and{} or nil
+	local vars    = { initial }
+	local varsCommaPositions    = (H.storeCstData and {{}} or {nil})[1]
 
 	while H.token_type == 44 do
 		if varsCommaPositions then
@@ -5569,10 +5555,8 @@ and{(H.reportLValueError(initial)
 
 		local expr = H.parsePrimaryExprImpl(true)
 		if not H.isExprLValue(expr) then
-			expr = (H.LuauExportValueSyntax
-and{(H.reportLValueError(expr)
-)}or{(H.reportExprError(expr.location, { expr }, "Assigned expression must be a variable or a field")
-)})[1]		end
+			expr = (H.LuauExportValueSyntax and {H.reportLValueError(expr)} or {H.reportExprError(expr.location, { expr }, "Assigned expression must be a variable or a field")})[1]
+		end
 		table.insert(vars, expr)
 	end
 
@@ -5581,8 +5565,8 @@ and{(H.reportLValueError(expr)
 		equalsLine, equalsColumn = H.prev_start_line, H.prev_start_col
 	end
 
-	local values= {}
-	local valuesCommaPositions= H.storeCstData and{} or nil
+	local values    = {}
+	local valuesCommaPositions    = (H.storeCstData and {{}} or {nil})[1]
 	H.parseExprListImpl(values, valuesCommaPositions)
 
 	local end_ = values[#values].location
@@ -5594,7 +5578,7 @@ and{(H.reportLValueError(expr)
 		values = values,
 	}
 
-if varsCommaPositions and valuesCommaPositions then
+	if varsCommaPositions and valuesCommaPositions then
 		node.cstNode = {
 			kind = "CstStatAssign",
 			varsCommaPositions = varsCommaPositions,
@@ -5607,16 +5591,14 @@ if varsCommaPositions and valuesCommaPositions then
 end
 
 -- var [`+=' | `-=' | `*=' | `/=' | `%=' | `^=' | `..='] exp
-H.parseCompoundAssignmentImpl = function (initial, op)
-if not H.isExprLValue(initial) then
-		initial = (H.LuauExportValueSyntax
-and{(H.reportLValueError(initial)
-)}or{(H.reportExprError(
+H.parseCompoundAssignmentImpl = function (initial , op )
+	if not H.isExprLValue(initial) then
+		initial = (H.LuauExportValueSyntax and {H.reportLValueError(initial)} or {H.reportExprError(
 				initial.location,
 				{ initial },
 				"Assigned expression must be a variable or a field"
-			)
-)})[1]	end
+			)})[1]
+	end
 
 	local opLine, opColumn = H.token_start_line, H.token_start_col
 	H.nextLexeme()
@@ -5631,7 +5613,7 @@ and{(H.reportLValueError(initial)
 		value = value,
 	}
 
-if H.storeCstData then
+	if H.storeCstData then
 		node.cstNode = {
 			kind = "CstStatCompoundAssign",
 			opPosition = vector.create(opLine, opColumn),
@@ -5643,12 +5625,12 @@ end
 
 -- TypeList ::= Type [`,' TypeList] | ...Type
 H.parseTypeListImpl = function (
-	result,
-	resultNames,
-	commaPositions,
+	result   ,
+	resultNames     ,
+	commaPositions   ,
 	nameColonPositions
 )
-while true do
+	while true do
 		if H.shouldParseTypePack() then
 			return H.parseTypePackImpl()
 		end
@@ -5663,7 +5645,7 @@ while true do
 			end
 
 			local name = {
-				name = H.token_string ,
+				name = H.token_string  ,
 				location = H.snapshot(),
 			}
 
@@ -5707,12 +5689,12 @@ end
 -- TablePropOrIndexer ::= TableProp | TableIndexer
 -- PropList ::= TablePropOrIndexer {fieldsep TablePropOrIndexer} [fieldsep]
 -- TableType ::= `{' PropList `}'
-H.parseTableTypeImpl = function (inDeclarationContext)
-H.incrementRecursionCounter("type annotation")
+H.parseTableTypeImpl = function (inDeclarationContext )
+	H.incrementRecursionCounter("type annotation")
 
-	local props= {}
-	local cstItems= H.storeCstData and{} or nil
-	local indexer= nil
+	local props    = {}
+	local cstItems    = (H.storeCstData and {{}} or {nil})[1]
+	local indexer  = nil
 
 	local startLine, startColumn = H.token_start_line, H.token_start_col
 	local matchBraceType = H.token_type
@@ -5722,8 +5704,8 @@ H.incrementRecursionCounter("type annotation")
 	local isArray = false
 
 	while H.token_type ~= 125 do
-		local access= "ReadWrite"
-		local accessLoc= nil
+		local access  = "ReadWrite"
+		local accessLoc  = nil
 
 		if H.token_type == 281 and H.next_type ~= 58 then
 			if H.token_string == "read" then
@@ -5755,7 +5737,7 @@ H.incrementRecursionCounter("type annotation")
 				end
 
 				local stringLine, stringColumn = H.token_start_line, H.token_start_col
-				local sourceString= nil
+				local sourceString  = nil
 				if H.storeCstData then
 					sourceString = H.token_string
 				end
@@ -5785,7 +5767,7 @@ H.incrementRecursionCounter("type annotation")
 							access = access,
 							accessLocation = accessLoc,
 						}
-)
+					)
 
 					if cstItems then
 						local separator = H.tableSeparator()
@@ -5808,7 +5790,7 @@ H.incrementRecursionCounter("type annotation")
 								stringInfo = cstString,
 								stringPosition = vector.create(stringLine, stringColumn),
 							}
-)
+						)
 					end
 				else
 					H.report(beginLocation, "String literal contains malformed escape sequence or \\0")
@@ -5835,7 +5817,7 @@ H.incrementRecursionCounter("type annotation")
 								separator = separator,
 								separatorPosition = H.cstSeparatorPosition(separator),
 							}
-)
+						)
 					end
 				end
 			end
@@ -5850,10 +5832,10 @@ H.incrementRecursionCounter("type annotation")
 				name = "number",
 				nameLocation = type_.location,
 				hasParameterList = false,
-				parameters = H.EmptyArray ,
+				parameters = H.EmptyArray    ,
 			}
 
-indexer = {
+			indexer = {
 				kind = "TableIndexer",
 				location = type_.location,
 				indexType = index,
@@ -5861,7 +5843,7 @@ indexer = {
 				access = access,
 				accessLocation = accessLoc,
 			}
-break
+			break
 		else
 			local nameOpt = H.parseNameOptImpl("table field")
 			if not nameOpt then
@@ -5885,7 +5867,7 @@ break
 					access = access,
 					accessLocation = accessLoc,
 				}
-)
+			)
 
 			if cstItems then
 				local separator = H.tableSeparator()
@@ -5897,7 +5879,7 @@ break
 						separator = separator,
 						separatorPosition = H.cstSeparatorPosition(separator),
 					}
-)
+				)
 			end
 		end
 
@@ -5923,7 +5905,7 @@ break
 		indexer = indexer,
 	}
 
-if cstItems then
+	if cstItems then
 		node.cstNode = {
 			kind = "CstTypeTable",
 			items = cstItems,
@@ -5935,16 +5917,16 @@ if cstItems then
 end
 
 H.parseFunctionTypeTailImpl = function (
-	beginType,
-	beginLocation,
-	attributes,
-	generics,
-	genericPacks,
-	params,
-	paramNames,
+	beginType ,
+	beginLocation ,
+	attributes ,
+	generics   ,
+	genericPacks   ,
+	params   ,
+	paramNames     ,
 	varargAnnotation
 )
-H.incrementRecursionCounter("type annotation")
+	H.incrementRecursionCounter("type annotation")
 
 	if H.token_type == 58 then
 		H.report(H.snapshot(), "Return types in function type annotations are written after '->' instead of ':'")
@@ -5964,9 +5946,9 @@ H.incrementRecursionCounter("type annotation")
 			name = "nil",
 			nameLocation = beginLocation,
 			hasParameterList = false,
-			parameters = H.EmptyArray ,
+			parameters = H.EmptyArray    ,
 		}
-else
+	else
 		H.expectAndConsume(263, "function type")
 	end
 
@@ -5993,10 +5975,10 @@ end
 -- ReturnType ::= Type | `(' TypeList `)'
 -- FunctionType ::= [`<' varlist `>'] `(' [TypeList] `)' `->` ReturnType
 H.parseFunctionTypeImpl = function (
-	allowPack,
+	allowPack ,
 	attributes
 )
-H.incrementRecursionCounter("type annotation")
+	H.incrementRecursionCounter("type annotation")
 
 	local forceFunctionType = (H.token_type == 60)
 	local beginType = H.token_type
@@ -6005,27 +5987,25 @@ H.incrementRecursionCounter("type annotation")
 		end_ = vector.create(H.token_end_line, H.token_end_col),
 	}
 
-	local openGenPos= H.storeCstData and{ vector.create(0, 0) } or nil
-	local genCommaPos= H.storeCstData and{} or nil
-	local closeGenPos= H.storeCstData and{ vector.create(0, 0) } or nil
+	local openGenPos    = (H.storeCstData and {{ vector.create(0, 0) }} or {nil})[1]
+	local genCommaPos    = (H.storeCstData and {{}} or {nil})[1]
+	local closeGenPos    = (H.storeCstData and {{ vector.create(0, 0) }} or {nil})[1]
 
 	local generics, genericPacks = H.parseGenericTypeListImpl(false, openGenPos, genCommaPos, closeGenPos)
 
 	local paramStartType = H.token_type
 	local paramStartLine, paramStartColumn = H.token_start_line, H.token_start_col
 	local openArgsFound = H.expectAndConsume(40, "function parameters")
-	local openArgsPosition = (H.storeCstData
-and{(openArgsFound and{(vector.create(paramStartLine, paramStartColumn) )}or{(vector.create(0, 0)
-)})[1]}or{nil
-})[1]
-	H.matchRecovery[263]=H.matchRecovery[263]+ 1
+	local openArgsPosition = (H.storeCstData and {(openArgsFound and {vector.create(paramStartLine, paramStartColumn)} or {vector.create(0, 0)})[1]} or {nil})[1]
+
+	H.matchRecovery[263] = H.matchRecovery[263] + 1
 
 	local params = H.EmptyArray
-local names = H.EmptyArray
-local argCommaPos= H.storeCstData and{} or nil
-	local nameColonPos= H.storeCstData and{} or nil
+	local names = H.EmptyArray
+	local argCommaPos    = (H.storeCstData and {{}} or {nil})[1]
+	local nameColonPos      = (H.storeCstData and {{}} or {nil})[1]
 
-	local varargAnnotation= nil
+	local varargAnnotation  = nil
 
 	if H.token_type ~= 41 then
 		params = {}
@@ -6035,14 +6015,14 @@ local argCommaPos= H.storeCstData and{} or nil
 
 	local closeArgsStartLine, closeArgsStartColumn = H.token_start_line, H.token_start_col
 	local closeArgsEndLine, closeArgsEndColumn = H.token_end_line, H.token_end_col
-	local closeArgsPosition= (H.storeCstData and{(vector.create(0, 0) )}or{nil
-})[1]	if H.expectMatchAndConsume(41, paramStartType, paramStartLine, paramStartColumn, true) then
+	local closeArgsPosition  = (H.storeCstData and {vector.create(0, 0)} or {nil})[1]
+	if H.expectMatchAndConsume(41, paramStartType, paramStartLine, paramStartColumn, true) then
 		if closeArgsPosition then
 			closeArgsPosition = vector.create(closeArgsStartLine, closeArgsStartColumn)
 		end
 	end
 
-	H.matchRecovery[263]=H.matchRecovery[263]- 1
+	H.matchRecovery[263] = H.matchRecovery[263] - 1
 
 	local paramTypes = params
 	if #names > 0 then
@@ -6060,7 +6040,7 @@ local argCommaPos= H.storeCstData and{} or nil
 				types = paramTypes,
 			}
 
-if argCommaPos and openArgsPosition and closeArgsPosition then
+			if argCommaPos and openArgsPosition and closeArgsPosition then
 				node.cstNode = {
 					kind = "CstTypePackExplicit",
 					openParenthesesPosition = openArgsPosition,
@@ -6080,7 +6060,7 @@ if argCommaPos and openArgsPosition and closeArgsPosition then
 				type = params[1],
 			}
 
-if closeArgsPosition then
+			if closeArgsPosition then
 				node.cstNode = {
 					kind = "CstTypeGroup",
 					closePosition = closeArgsPosition,
@@ -6099,7 +6079,7 @@ if closeArgsPosition then
 			tailType = varargAnnotation,
 		}
 
-if argCommaPos and openArgsPosition and closeArgsPosition then
+		if argCommaPos and openArgsPosition and closeArgsPosition then
 			node.cstNode = {
 				kind = "CstTypePackExplicit",
 				openParenthesesPosition = openArgsPosition,
@@ -6111,8 +6091,8 @@ if argCommaPos and openArgsPosition and closeArgsPosition then
 		return nil, node
 	end
 
-	local returnArrowPosition = (H.storeCstData and{(vector.create(H.token_start_line, H.token_start_col) )}or{nil
-})[1]	local node = H.parseFunctionTypeTailImpl(
+	local returnArrowPosition = (H.storeCstData and {vector.create(H.token_start_line, H.token_start_col)} or {nil})[1]
+	local node = H.parseFunctionTypeTailImpl(
 		beginType,
 		beginLocation,
 		attributes,
@@ -6150,9 +6130,9 @@ if argCommaPos and openArgsPosition and closeArgsPosition then
 	return node, nil
 end
 
-H.checkUnaryConfusables = function ()	-- early-out: need to check if this is a possible confusable quickly
-
-if H.token_type ~= 33 then
+H.checkUnaryConfusables = function ()
+	-- early-out: need to check if this is a possible confusable quickly
+	if H.token_type ~= 33 then
 		return nil
 	end
 
@@ -6161,8 +6141,8 @@ if H.token_type ~= 33 then
 	return 0 -- UnaryOp.Not
 end
 
-H.checkBinaryConfusables = function (limit)
-local currentType = H.token_type
+H.checkBinaryConfusables = function (limit )
+	local currentType = H.token_type
 
 	-- arly-out: need to check if this is a possible confusable quickly
 	if currentType ~= 38 and currentType ~= 124 and currentType ~= 33 then
@@ -6224,15 +6204,15 @@ local currentType = H.token_type
 end
 
 H.lookupBinaryOperator = function ()
-local t = H.token_type
+	local t = H.token_type
 	if not H.bitwise and (t == 38 or t == 124 or t == 126 or t == 290 or t == 312) then
 		return nil
 	end
 	return H.BinaryOpLookup[t]
 end
 
-H.digitValue = function (ch)
-if ch >= 48 and ch <= 57 then
+H.digitValue = function (ch )
+	if ch >= 48 and ch <= 57 then
 		return ch - 48
 	elseif ch >= 65 and ch <= 70 then
 		return ch - 55
@@ -6245,19 +6225,19 @@ end
 
 
 
- H.ParseResultOk= "Ok"
- H.ParseResultImprecise= "Imprecise"
- H.ParseResultHexOverflow= "HexOverflow"
- H.ParseResultBinOverflow= "BinOverflow"
- H.ParseResultIntOverflow= "IntOverflow"
- H.ParseResultMalformed= "Malformed"
+ H.ParseResultOk  = "Ok"
+ H.ParseResultImprecise  = "Imprecise"
+ H.ParseResultHexOverflow  = "HexOverflow"
+ H.ParseResultBinOverflow  = "BinOverflow"
+ H.ParseResultIntOverflow  = "IntOverflow"
+ H.ParseResultMalformed  = "Malformed"
 
 H.parseInteger64Words = function (
-	data,
-	base,
+	data ,
+	base ,
 	allowFullUint64
 )
-local low = 0
+	local low = 0
 	local high = 0
 
 	if #data == 0 then
@@ -6300,12 +6280,12 @@ local low = 0
 end
 
 H.makeNumberNode = function (
-	location,
-	value,
-	parseResult,
+	location ,
+	value ,
+	parseResult ,
 	sourceData
 )
-local node= {
+	local node  = {
 		kind = "ExprConstantNumber",
 		location = location,
 		value = value,
@@ -6320,24 +6300,24 @@ local node= {
 end
 
 H.parseNumberImpl = function ()
-local start = H.snapshot()
+	local start = H.snapshot()
 	local data = H.token_string or ""
 
-	local sourceData= nil
+	local sourceData  = nil
 	if H.storeCstData then
 		sourceData = data
 	end
 
 	-- Remove internal '_'
-	local cleanData = (string.find(data, "_", 1, true) and{(string.gsub(data, "_", "") )}or{data
-})[1]	local pb1, pb2 = string.byte(cleanData, 1, 2)
+	local cleanData = (string.find(data, "_", 1, true) and {string.gsub(data, "_", "")} or {data})[1]
+	local pb1, pb2 = string.byte(cleanData, 1, 2)
 	local zeroPrefix = pb1 == 48 and pb2 ~= nil
 
 	if H.LuauIntegerType2 and string.sub(cleanData, -1) == "i" then
 		local integerData = string.sub(cleanData, 1, -2)
 		local low = 0
 		local high = 0
-		local parseResult= H.ParseResultOk
+		local parseResult  = H.ParseResultOk
 
 		if string.find(integerData, "^0[xX]") then
 			low, high, parseResult = H.parseInteger64Words(string.sub(integerData, 3), 16, true)
@@ -6365,7 +6345,7 @@ local start = H.snapshot()
 			parseResult = parseResult,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			node.cstNode = { kind = "CstExprConstantInteger", value = sourceData }
 		end
 
@@ -6373,7 +6353,7 @@ if H.storeCstData then
 	end
 
 	local value = 0
-	local parseResult= H.ParseResultOk
+	local parseResult  = H.ParseResultOk
 
 	-- Hexadecimal check (0x...)
 	if zeroPrefix and (pb2 == 120 or pb2 == 88) then
@@ -6391,13 +6371,8 @@ if H.storeCstData then
 				if significant ~= "0" then
 					local firstNibble = H.HexVal[string.byte(significant, 1)]
 					if firstNibble then
-						local headBits = firstNibble >= 8
-and 4
-or(
-firstNibble >= 2 and 2
-or(firstNibble >= 4 and 3
-or 1
-))						local bitLength = (#significant - 1) * 4 + headBits
+						local headBits = (firstNibble >= 8 and {4} or {(firstNibble >= 4 and {3} or {(firstNibble >= 2 and {2} or {1})[1]})[1]})[1]
+						local bitLength = (#significant - 1) * 4 + headBits
 
 						if bitLength > 53 then
 							local requiredTrailingZeros = bitLength - 53
@@ -6411,12 +6386,12 @@ or 1
 								end
 
 								if nibble == 0 then
-									trailingZeros =trailingZeros+ 4
+									trailingZeros = trailingZeros + 4
 								else
-									trailingZeros =trailingZeros+ (nibble == 0 and 32 or 31 - bit32.countlz(
+									trailingZeros = trailingZeros + nibble == 0 and 32 or 31 - bit32.countlz(
 										bit32.band(nibble, -nibble)
 									)
-)									break
+									break
 								end
 							end
 
@@ -6493,10 +6468,11 @@ or 1
 	return H.makeNumberNode(start, value, parseResult, sourceData)
 end
 
-H.parseInterpStringImpl = function ()	local strings= {}
-	local sourceStrings= H.storeCstData and{} or nil
-	local stringPositions= H.storeCstData and{} or nil
-	local expressions= {}
+H.parseInterpStringImpl = function ()
+	local strings    = {}
+	local sourceStrings    = (H.storeCstData and {{}} or {nil})[1]
+	local stringPositions    = (H.storeCstData and {{}} or {nil})[1]
+	local expressions    = {}
 
 	local startLine, startColumn = H.token_start_line, H.token_start_col
 	local endLine, endColumn = H.token_end_line, H.token_end_col
@@ -6523,7 +6499,7 @@ H.parseInterpStringImpl = function ()	local strings= {}
 		end
 
 		H.nextLexeme()
-		table.insert(strings, fixedData )
+		table.insert(strings, fixedData  )
 
 		if currentType == 268 or currentType == 269 then
 			break
@@ -6584,13 +6560,13 @@ H.parseInterpStringImpl = function ()	local strings= {}
 				expressions = expressions,
 			}
 
-if sourceStrings and stringPositions then
+			if sourceStrings and stringPositions then
 				node.cstNode =
 					{ kind = "CstExprInterpString", sourceStrings = sourceStrings, stringPositions = stringPositions }
 			end
 
-			local top = (H.braceStackSize > 0 and{H.braceStack[H.braceStackSize] }or{nil
-})[1]
+			local top = (H.braceStackSize > 0 and {H.braceStack[H.braceStackSize]} or {nil})[1]
+
 			if top then
 				if top == H.BraceType.InterpolatedString then
 					H.report(H.getprev(), "Malformed interpolated string; did you forget to add a '}'?")
@@ -6600,7 +6576,7 @@ if sourceStrings and stringPositions then
 			end
 
 			return node
-else
+		else
 			return H.reportExprError({
 				begin = vector.create(currentStartLine, currentStartColumn),
 				end_ = vector.create(endLine, endColumn),
@@ -6618,7 +6594,7 @@ else
 		expressions = expressions,
 	}
 
-if sourceStrings and stringPositions then
+	if sourceStrings and stringPositions then
 		node.cstNode =
 			{ kind = "CstExprInterpString", sourceStrings = sourceStrings, stringPositions = stringPositions }
 	end
@@ -6627,7 +6603,7 @@ if sourceStrings and stringPositions then
 end
 
 H.parseIfElseExprImpl = function ()
-local hasElse = false
+	local hasElse = false
 	local startLine, startColumn = H.token_start_line, H.token_start_col
 
 	H.nextLexeme() -- skip if / elseif
@@ -6641,7 +6617,7 @@ local hasElse = false
 	end
 
 	local trueExpr = H.ParserFunctions.parseExpr()
-	local falseExpr= nil
+	local falseExpr  = nil
 
 	local elseLine, elseColumn = H.token_start_line, H.token_start_col
 	local isElseIf = false
@@ -6660,7 +6636,7 @@ local hasElse = false
 
 	local resolvedFalseExpr = falseExpr
 
-local node = {
+	local node = {
 		kind = "ExprIfElse",
 		location = {
 			begin = vector.create(startLine, startColumn),
@@ -6673,7 +6649,7 @@ local node = {
 		falseExpr = resolvedFalseExpr,
 	}
 
-if H.storeCstData then
+	if H.storeCstData then
 		node.cstNode = {
 			kind = "CstExprIfElse",
 			thenPosition = vector.create(thenLine, thenColumn),
@@ -6687,16 +6663,16 @@ end
 
 -- simpleexp -> NUMBER | STRING | NIL | true | boolean | ... | constructor | [attributes] FUNCTION body | primaryexp
 H.parseSimpleExprImpl = function ()
-local attributes= nil
-	local attributeStartLocation= nil
-	local cstAttrLists= nil
+	local attributes  = nil
+	local attributeStartLocation  = nil
+	local cstAttrLists    = nil
 
 	if H.token_type == 284 or H.token_type == 285 then
 		attributes, attributeStartLocation, cstAttrLists = H.parseAttributes()
 
 		if H.token_type ~= 299 then
 			return H.reportExprError(
-				attributeStartLocation ,
+				attributeStartLocation  ,
 				{},
 				"Expected 'function' declaration after attribute, but got %s instead",
 				H.ToString(H.token_type, H.token_string, H.token_codepoint)
@@ -6742,7 +6718,7 @@ local attributes= nil
 			nil,
 			nil,
 			nil,
-			attributes or (H.EmptyArray ),
+			attributes or (H.EmptyArray  ),
 			cstAttrLists,
 			false
 		)
@@ -6788,7 +6764,7 @@ end
 
 -- asexp -> simpleexp [`::' Type]
 H.parseAssertionExprImpl = function ()
-local startLine, startColumn = H.token_start_line, H.token_start_col
+	local startLine, startColumn = H.token_start_line, H.token_start_col
 	local expr = H.parseSimpleExprImpl()
 
 	if H.token_type == 264 then
@@ -6805,7 +6781,7 @@ local startLine, startColumn = H.token_start_line, H.token_start_col
 			annotation = annotation,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			node.cstNode = {
 				kind = "CstExprTypeAssertion",
 				opPosition = vector.create(opLine, opColumn),
@@ -6834,7 +6810,7 @@ end
 -- local namelist [`=' explist]
 -- laststat ::= return [explist] | break
 H.parseStat = function ()
-local type_ = H.token_type
+	local type_ = H.token_type
 
 	if type_ == 300 then
 		return H.parseIfImpl()
@@ -6847,7 +6823,7 @@ local type_ = H.token_type
 	elseif type_ == 306 then
 		return H.parseRepeatImpl()
 	elseif type_ == 299 then
-		return H.parseFunctionStatImpl(H.EmptyArray , nil, nil)
+		return H.parseFunctionStatImpl(H.EmptyArray  , nil, nil)
 	elseif type_ == 302 then
 		local start = H.snapshot()
 		return H.parseLocalImpl(start, start.begin, nil, nil, false)
@@ -6881,7 +6857,7 @@ local type_ = H.token_type
 	end
 
 	local ident = nil
-if expr.kind == "ExprGlobal" then
+	if expr.kind == "ExprGlobal" then
 		ident = expr.name
 	elseif expr.kind == "ExprLocal" then
 		ident = expr["local"] and expr["local"].name
@@ -6907,7 +6883,7 @@ if expr.kind == "ExprGlobal" then
 				)
 			)
 		then
-			return H.parseExportValueImpl(expr.location, expr.location.begin, H.EmptyArray , nil)
+			return H.parseExportValueImpl(expr.location, expr.location.begin, H.EmptyArray  , nil)
 		elseif H.token_type == 281 and H.token_string == "type" then
 			local typeKeywordLine, typeKeywordColumn = H.token_start_line, H.token_start_col
 			H.nextLexeme()
@@ -6932,7 +6908,7 @@ if expr.kind == "ExprGlobal" then
 	end
 
 	if H.options.allowDeclarationSyntax and ident == "declare" then
-		return H.parseDeclarationImpl(expr.location, H.EmptyArray )
+		return H.parseDeclarationImpl(expr.location, H.EmptyArray  )
 	end
 
 	if
@@ -6949,7 +6925,7 @@ end
 
 -- ReturnType ::= Type | `(' TypeList `)'
 H.parseReturnTypeImpl = function ()
-H.incrementRecursionCounter("type annotation")
+	H.incrementRecursionCounter("type annotation")
 
 	local begin_type, begin_line, begin_col = H.token_type, H.token_start_line, H.token_start_col
 	local beginLocation = {
@@ -6969,7 +6945,7 @@ H.incrementRecursionCounter("type annotation")
 				types = { type_ },
 			}
 
-if H.storeCstData then
+			if H.storeCstData then
 				node.cstNode = {
 					kind = "CstTypePackExplicit",
 				}
@@ -6980,14 +6956,14 @@ if H.storeCstData then
 
 	H.nextLexeme()
 
-	H.matchRecovery[263]=H.matchRecovery[263]+ 1
+	H.matchRecovery[263] = H.matchRecovery[263] + 1
 
-	local result= {}
-	local resultNames= {}
-	local commaPositions= H.storeCstData and{} or nil
-	local nameColonPositions= H.storeCstData and{} or nil
+	local result    = {}
+	local resultNames      = {}
+	local commaPositions    = (H.storeCstData and {{}} or {nil})[1]
+	local nameColonPositions      = (H.storeCstData and {{}} or {nil})[1]
 
-	local varargAnnotation= nil
+	local varargAnnotation  = nil
 
 	-- possibly () -> ReturnType
 	if H.token_type ~= 41 then
@@ -6996,22 +6972,22 @@ if H.storeCstData then
 
 	local endStartLine, endStartColumn = H.token_start_line, H.token_start_col
 	local endLine, endColumn = H.token_end_line, H.token_end_col
-	local closeParenPos= (H.storeCstData and{(vector.create(0, 0) )}or{nil
-})[1]
+	local closeParenPos  = (H.storeCstData and {vector.create(0, 0)} or {nil})[1]
+
 	if H.expectMatchAndConsume(41, begin_type, begin_line, begin_col, true) then
 		if closeParenPos then
 			closeParenPos = vector.create(endStartLine, endStartColumn)
 		end
 	end
 
-	H.matchRecovery[263]=H.matchRecovery[263]- 1
+	H.matchRecovery[263] = H.matchRecovery[263] - 1
 
 	if H.token_type ~= 263 and #resultNames == 0 then
 		-- If it turns out that it's just '(A)', it's possible that there are unions/intersections to follow, so fold over it.
 		if #result == 1 then
 			-- TODO(CLI-140667): stop parsing type suffix when varargAnnotation != nullptr - this should be a parse error
 			local inner
-if varargAnnotation == nil then
+			if varargAnnotation == nil then
 				local typeGroup = {
 					kind = "TypeGroup",
 					location = {
@@ -7021,10 +6997,10 @@ if varargAnnotation == nil then
 					type = result[1],
 				}
 
-if H.storeCstData then
+				if H.storeCstData then
 					typeGroup.cstNode = {
 						kind = "CstTypeGroup",
-						closePosition = closeParenPos ,
+						closePosition = closeParenPos  ,
 					}
 				end
 
@@ -7037,8 +7013,8 @@ if H.storeCstData then
 
 			-- If parseType parses nothing, then returnType->location.end only points at the last non-type-pack
 			-- type to successfully parse.  We need the span of the whole annotation.
-			local endPos = (#result == 1 and{(vector.create(endLine, endColumn) )}or{returnType.location.end_
-})[1]
+			local endPos = (#result == 1 and {vector.create(endLine, endColumn)} or {returnType.location.end_})[1]
+
 			local node = {
 				kind = "TypePackExplicit",
 				location = {
@@ -7049,7 +7025,7 @@ if H.storeCstData then
 				tailType = varargAnnotation,
 			}
 
-if H.storeCstData then
+			if H.storeCstData then
 				node.cstNode = {
 					kind = "CstTypePackExplicit",
 				}
@@ -7067,11 +7043,11 @@ if H.storeCstData then
 			tailType = varargAnnotation,
 		}
 
-if commaPositions then
+		if commaPositions then
 			node.cstNode = {
 				kind = "CstTypePackExplicit",
 				openParenthesesPosition = beginLocation.begin,
-				closeParenthesesPosition = closeParenPos ,
+				closeParenthesesPosition = closeParenPos  ,
 				commaPositions = commaPositions,
 			}
 		end
@@ -7082,9 +7058,9 @@ if commaPositions then
 	local tail = H.parseFunctionTypeTailImpl(
 		begin_type,
 		beginLocation,
-		H.EmptyArray ,
-		H.EmptyArray ,
-		H.EmptyArray ,
+		H.EmptyArray  ,
+		H.EmptyArray    ,
+		H.EmptyArray    ,
 		result,
 		resultNames,
 		varargAnnotation
@@ -7099,7 +7075,7 @@ if commaPositions then
 			openArgsPosition = beginLocation.begin,
 			argumentNameColonPositions = nameColonPositions,
 			argumentsCommaPositions = commaPositions,
-			closeArgsPosition = closeParenPos ,
+			closeArgsPosition = closeParenPos  ,
 			returnArrowPosition = vector.create(returnArrowLine, returnArrowColumn),
 		}
 	end
@@ -7113,7 +7089,7 @@ if commaPositions then
 		types = { tail },
 	}
 
-if H.storeCstData then
+	if H.storeCstData then
 		node.cstNode = {
 			kind = "CstTypePackExplicit",
 		}
@@ -7125,10 +7101,10 @@ end
 -- Type ::= nil | Name[`.' Name] [ `<' Type [`,' ...] `>' ] | `typeof' `(' expr `)' | `{' [PropList] `}'
 --   | [`<' varlist `>'] `(' [TypeList] `)' `->` ReturnType
 H.parseSimpleTypeImpl = function (
-	allowPack,
+	allowPack ,
 	inDeclarationContext
 )
-H.incrementRecursionCounter("type annotation")
+	H.incrementRecursionCounter("type annotation")
 
 	local startLine, startColumn = H.token_start_line, H.token_start_col
 	local startEndLine, startEndColumn = H.token_end_line, H.token_end_col
@@ -7158,8 +7134,8 @@ H.incrementRecursionCounter("type annotation")
 			name = "nil",
 			nameLocation = location,
 			hasParameterList = false,
-			parameters = H.EmptyArray ,
-		} ,
+			parameters = H.EmptyArray    ,
+		}  ,
 			nil
 	elseif H.token_type == 309 then
 		local location = {
@@ -7172,7 +7148,7 @@ H.incrementRecursionCounter("type annotation")
 			kind = "TypeSingletonBool",
 			location = location,
 			value = true,
-		} ,
+		}  ,
 			nil
 	elseif H.token_type == 297 then
 		local location = {
@@ -7185,13 +7161,13 @@ H.incrementRecursionCounter("type annotation")
 			kind = "TypeSingletonBool",
 			location = location,
 			value = false,
-		} ,
+		}  ,
 			nil
 	elseif H.token_type == 278 or H.token_type == 279 then
 		local style = 0
 		local depth = 0
 		local sourceString = nil
-if H.storeCstData then
+		if H.storeCstData then
 			style, depth = H.extractStringDetails()
 			sourceString = H.token_string
 		end
@@ -7208,7 +7184,7 @@ if H.storeCstData then
 				value = chars,
 			}
 
-if H.storeCstData then
+			if H.storeCstData then
 				node.cstNode = {
 					kind = "CstTypeSingletonString",
 					sourceString = sourceString,
@@ -7243,9 +7219,9 @@ if H.storeCstData then
 			begin = vector.create(nameStartLine, nameStartColumn),
 			end_ = vector.create(nameEndLine, nameEndColumn),
 		}
-		local prefix= nil
-		local prefixLoc= nil
-		local prefixPointPos= nil
+		local prefix  = nil
+		local prefixLoc  = nil
+		local prefixPointPos  = nil
 
 		if H.token_type == 46 then
 			if H.storeCstData then
@@ -7286,12 +7262,10 @@ if H.storeCstData then
 				expr = expr,
 			}
 
-if H.storeCstData then
+			if H.storeCstData then
 				node.cstNode = {
 					kind = "CstTypeTypeof",
-					openPosition = (openParenFound
-and{(vector.create(typeofBeginLine, typeofBeginColumn)
-)}or{(vector.create(0, 0))})[1],
+					openPosition = (openParenFound and {vector.create(typeofBeginLine, typeofBeginColumn)} or {vector.create(0, 0)})[1],
 					closePosition = vector.create(closeLine, closeColumn),
 				}
 			end
@@ -7301,9 +7275,9 @@ and{(vector.create(typeofBeginLine, typeofBeginColumn)
 		local hasParams = false
 		local params = H.EmptyArray
 
-local openPosRef = H.storeCstData and{ vector.create(0, 0) } or nil
-		local commaPosRef = H.storeCstData and{} or nil
-		local closePosRef = H.storeCstData and{ vector.create(0, 0) } or nil
+		local openPosRef = (H.storeCstData and {{ vector.create(0, 0) }} or {nil})[1]
+		local commaPosRef = (H.storeCstData and {{}} or {nil})[1]
+		local closePosRef = (H.storeCstData and {{ vector.create(0, 0) }} or {nil})[1]
 
 		if H.token_type == 60 then
 			hasParams = true
@@ -7324,7 +7298,7 @@ local openPosRef = H.storeCstData and{ vector.create(0, 0) } or nil
 			parameters = params,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			node.cstNode = {
 				kind = "CstTypeReference",
 				prefixPointPosition = prefixPointPos,
@@ -7338,7 +7312,7 @@ if H.storeCstData then
 	elseif H.token_type == 123 then
 		return H.parseTableTypeImpl(inDeclarationContext), nil
 	elseif H.token_type == 40 or H.token_type == 60 then
-		return H.parseFunctionTypeImpl(allowPack, H.EmptyArray )
+		return H.parseFunctionTypeImpl(allowPack, H.EmptyArray  )
 	elseif H.token_type == 299 then
 		local location = {
 			begin = vector.create(startLine, startColumn),
@@ -7369,18 +7343,18 @@ end
 
 -- subexpr -> (asexp | unop subexpr) { binop subexpr }
 -- where `binop' is any binary operator with a priority higher than `limit'
-H.parseExprImpl = function (limit_val)
-local limit= limit_val or 0
+H.parseExprImpl = function (limit_val )
+	local limit  = limit_val or 0
 	local oldRecursion = H.recursionCounter
 
 	-- this handles recursive calls to parseSubExpr/parseExpr
 	H.incrementRecursionCounter("expression")
 
 	local startLine, startColumn = H.token_start_line, H.token_start_col
-	local startPosition= nil
-	local expr= nil
+	local startPosition  = nil
+	local expr  = nil
 
-	local uop= H.UnaryOpLookup[H.token_type] -- Fix: Lookup based on token type
+	local uop  = H.UnaryOpLookup[H.token_type] -- Fix: Lookup based on token type
 	if not uop then
 		if H.bitwise and H.token_type == 126 then
 			uop = 3
@@ -7402,11 +7376,11 @@ local limit= limit_val or 0
 				begin = startPosition,
 				end_ = subexpr.location.end_,
 			},
-			op = uop ,
+			op = uop  ,
 			expr = subexpr,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			expr.cstNode = {
 				kind = "CstExprOp",
 				opPosition = vector.create(opLine, opColumn),
@@ -7417,7 +7391,7 @@ if H.storeCstData then
 	end
 
 	-- expand while operators have priorities higher than `limit'
-	local op= H.lookupBinaryOperator() or H.checkBinaryConfusables(limit)
+	local op  = H.lookupBinaryOperator() or H.checkBinaryConfusables(limit)
 
 	-- expand while operators have priorities higher than `limit'
 	while op and H.BinaryPriority[op][1] > limit do
@@ -7436,12 +7410,12 @@ if H.storeCstData then
 				begin = startPosition,
 				end_ = nextExpr.location.end_,
 			},
-			op = op ,
-			left = expr ,
+			op = op  ,
+			left = expr  ,
 			right = nextExpr,
 		}
 
-if H.storeCstData then
+		if H.storeCstData then
 			expr.cstNode = {
 				kind = "CstExprOp",
 				opPosition = vector.create(opLine, opColumn),
@@ -7463,8 +7437,8 @@ H.ParserFunctions.parseReturnType = H.parseReturnTypeImpl
 H.ParserFunctions.parseSimpleType = H.parseSimpleTypeImpl
 H.ParserFunctions.parseExpr = H.parseExprImpl
 
-H.parseChunk = function (sourceText, parseOptions)
-H.options = parseOptions
+H.parseChunk = function (sourceText , parseOptions )
+	H.options = parseOptions
 	H.captureComments = parseOptions.captureComments == true
 	H.storeCstData = parseOptions.storeCstData == true
 	H.bitwise = parseOptions.bitwiseOperators == true
@@ -7506,13 +7480,13 @@ H.options = parseOptions
 	H.recursionCounter = 0
 
 	H.commentLocations = H.EmptyArray
-H.hotcomments = H.EmptyArray
-H.parseErrors = H.EmptyArray
-H.declaredExportBindings = H.EmptyArray
-H.hasModuleReturn = false
+	H.hotcomments = H.EmptyArray
+	H.parseErrors = H.EmptyArray
+	H.declaredExportBindings = H.EmptyArray
+	H.hasModuleReturn = false
 	H.classesWithinModule = H.EmptyArray
 
-H.hotcommentHeader = true
+	H.hotcommentHeader = true
 
 	H.suspect_type = 0
 	H.suspect_line = 0
@@ -7547,8 +7521,8 @@ H.hotcommentHeader = true
 	return result
 end
 
-H.tokenize = function (sourceText)
-local tokens = {}
+H.tokenize = function (sourceText )
+	local tokens = {}
 	H.buff_data = buffer.fromstring(sourceText)
 	H.size = #sourceText
 	H.offset = 0
@@ -7559,10 +7533,8 @@ local tokens = {}
 		if H.next_type == 0 then
 			break
 		end
-		local name = (H.next_type < 256 and{(string.char(H.next_type)
-)}or{(H.ReversedKeywords[H.next_type] and{H.ReversedKeywords[H.next_type]
-}or{(H.ToString(H.next_type, H.next_string)
-)})[1]})[1]		if name:sub(1, 1) == "'" then
+		local name = (H.next_type < 256 and {string.char(H.next_type)} or {(H.ReversedKeywords[H.next_type] and {H.ReversedKeywords[H.next_type]} or {H.ToString(H.next_type, H.next_string)})[1]})[1]
+		if name:sub(1, 1) == "'" then
 			name = name:match("^'(.*)'$") or name
 		end
 		table.insert(tokens, {
@@ -7578,20 +7550,18 @@ local tokens = {}
 end
 
 return {
-	parse = function(source, options)
-local parseOptions = options or {}
-local success, result = pcall(H.parseChunk, source, parseOptions)
+	parse = function(source , options )
+		local parseOptions = options or {}
+		local success, result = pcall(H.parseChunk, source, parseOptions)
 		if not success and #H.parseErrors == 0 then
 			H.parseErrors = { { message = tostring(result) } }
 		end
-		local root = (success and{result }or{nil
-})[1]		local lines = (success
-and{(H.token_end_line + (H.size > 0 and buffer.readu8(H.buff_data, H.size - 1) ~= 10 and 1 or 0
-))}or{0
-})[1]
+		local root = (success and {result} or {nil})[1]
+		local lines = (success and {H.token_end_line + (H.size > 0 and buffer.readu8(H.buff_data, H.size - 1) ~= 10 and {1} or {0})[1]} or {0})[1]
+
 		return success and #H.parseErrors == 0,
 			{
-				root = (success and{root }or{nil})[1],
+				root = (success and {root} or {nil})[1],
 				lines = lines,
 				commentLocations = H.commentLocations,
 				hotcomments = H.hotcomments,

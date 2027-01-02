@@ -1056,6 +1056,47 @@ print("[LuauTest] Score:", data.score)
     config.target = orig_target
 end)
 
+register("variable_renaming_preserves_global_definitions", function()
+    local Renamer = require("modules/variable_renamer")
+    local source = [[
+print = nil
+function gsub() return 1 end
+local value = gsub()
+return { rebound = print, value = value }
+]]
+    local output = Renamer.process(source, { min_length = 8, max_length = 12, target = "lua" })
+    assert(output:find("print = nil", 1, true), output)
+    assert(output:find("function gsub()", 1, true), output)
+    assert(not output:find("local value", 1, true), output)
+    local env = setmetatable({}, { __index = function(_, key)
+        if key ~= "print" then return _G[key] end
+    end })
+    local fn, err = load(output, "=renamer_globals", "t", env)
+    assert(fn, tostring(err) .. "\n" .. output)
+    local result = fn()
+    assert(result.rebound == nil and result.value == 1, output)
+end)
+
+register("variable_renaming_preserves_invalid_source_and_builtin_calls", function()
+    local Renamer = require("modules/variable_renamer")
+    local invalid = "this is not lua {{"
+    assert(Renamer.process(invalid, {}) == invalid)
+
+    local source = [[
+local value = 1
+value += 2
+local kind = type(value)
+return kind, value
+]]
+    local output = Renamer.process(source, { min_length = 8, max_length = 12, target = "luau" })
+    assert(output:find("+=", 1, true), output)
+    assert(output:find("type(", 1, true), output)
+    local fn, err = load(output:gsub("(%w+)%s*%+=%s*(%d+)", "%1 = %1 + %2"), "=renamer_luau", "t")
+    assert(fn, tostring(err) .. "\n" .. output)
+    local kind, value = fn()
+    assert(kind == "number" and value == 3, output)
+end)
+
 register("wrap_in_function_no_top_level_vararg", function()
     local Wrapper = require("modules/WrapInFunction")
     local source = [[print("hello")]]

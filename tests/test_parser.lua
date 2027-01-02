@@ -1,8 +1,7 @@
 #!/usr/bin/env lua
--- tests/test_parser.lua — Phase 0 gate: the Parser subsystem must load and
--- parse+render+execute under plain Lua (5.4 and LuaJIT).
+-- Parser loading and parse/render/execute checks for Lua 5.4 and LuaJIT.
 --
--- Run from src/:  lua test_parser.lua
+-- Run from the repository root: lua tests/test_parser.lua
 --
 -- Covers:
 --   * Parser factory + AstRenderer resolve.

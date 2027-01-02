@@ -1,0 +1,4 @@
+Completely new antitamper
+Rewrite LuauPollyphills
+Globals and Pollyphills are defined multiple everywhere
+Make the variable renaming happen in a minifcation process after output, and not happen DURING obfuscation, which does not affect all variables.

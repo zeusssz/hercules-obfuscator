@@ -238,11 +238,15 @@ You can modify or add new modules to the `modules/` directory to create addition
 
 A comprehensive end-to-end test suite verifies **all 2^14 − 1 = 16,383 module combinations** against a realistic Lua fixture (FNV-1a hashing, JSON builder, escape sequences, closures, method chains, and multi-line table constructors). Each test runs actual obfuscation via `Pipeline.process()` and verifies the output matches expected results.
 
-The parser sources and their type definitions are vendored under `src/Parser/LuauParser/`
+The parser sources and their type definitions live under `src/Parser/LuauParser/`
 as `Raw.luau` and `Syntax.luau`. The checked-in `Raw.lua` and `Syntax.lua` are plain
-Lua generated with darklua 0.19.0. To regenerate or verify them after changing the
-sources, use `python3 tools/build_parser.py` or `python3 tools/build_parser.py --check`;
-set `DARKLUA` and `LUA` if those tools are not available as standalone executables.
+Lua; they are generated with the repository's own transpiler and do not require any
+external transpiler. To regenerate or verify them after changing the sources, use
+`python3 tools/build_parser.py` or `python3 tools/build_parser.py --check`.
+Neither the parser nor its build requires an external Lua tool; running the parser
+does not require Python. Set `LUA` if Lua is not on `PATH` when running the tests.
+Run `python3 -m unittest discover -s tests -p test_parser_transpiler.py` to test
+the transpiler's Lua output.
 The pipeline caches the parsed tree, and source transforms use parser spans to
 preserve comments, strings, and syntax outside the statements they modify.
 
